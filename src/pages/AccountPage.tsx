@@ -53,7 +53,7 @@ export function AccountPage({ onNavigate, onOpenAuth }: AccountPageProps) {
           </h1>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
           {isAdmin && (
             <button
               type="button"
@@ -159,16 +159,16 @@ export function AccountPage({ onNavigate, onOpenAuth }: AccountPageProps) {
                             className="w-full h-full object-cover"
                           />
                         </div>
-                        <div className="flex-1 flex justify-between gap-4">
-                          <div>
-                            <p className="font-title text-title-md text-on-surface">
+                        <div className="flex-1 min-w-0 flex justify-between gap-3 sm:gap-4">
+                          <div className="min-w-0">
+                            <p className="font-title text-title-md text-on-surface truncate">
                               {item.name}
                             </p>
                             <p className="font-body text-body-sm text-on-surface-variant">
                               {item.color} · Size {item.size} · Qty {item.quantity}
                             </p>
                           </div>
-                          <span className="font-body text-body-md text-on-surface tabular-nums">
+                          <span className="font-body text-body-md text-on-surface tabular-nums shrink-0">
                             {formatCurrency(item.price * item.quantity)}
                           </span>
                         </div>

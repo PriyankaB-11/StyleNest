@@ -122,6 +122,12 @@
     font-family: var(--font-body);
     background-color: var(--color-surface);
     color: var(--color-on-surface);
+    overflow-x: hidden;
+  }
+
+  body {
+    overflow-x: hidden;
+    -webkit-tap-highlight-color: transparent;
   }
 
   button:not(:disabled),

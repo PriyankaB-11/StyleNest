@@ -203,6 +203,7 @@ function mapSupabaseUser(row: Record<string, unknown>): ServerUser {
 export class StoreDatabase {
   private supabase: SupabaseClient | null;
   private seededSupabase = false;
+  private checkedSupabase = false;
 
   constructor() {
     this.supabase = getSupabaseClient();
@@ -212,29 +213,50 @@ export class StoreDatabase {
     return this.supabase !== null;
   }
 
-  private async ensureSupabaseSeeded(): Promise<void> {
-    if (!this.supabase || this.seededSupabase) return;
-    const { data, error } = await this.supabase
-      .from('products')
-      .select('id')
-      .limit(1);
-    if (error) {
-      console.error('Supabase products check failed:', error.message);
-      throw new Error('Database service unavailable.');
-    }
-    if (!data || data.length === 0) {
-      const rows = SEED_PRODUCTS.map(toSupabaseProductRow);
-      const { error: insertError } = await this.supabase.from('products').insert(rows);
-      if (insertError) {
-        console.error('Supabase seed failed:', insertError.message);
+  public async ensureSupabaseReady(): Promise<boolean> {
+    if (!this.supabase) return false;
+    if (this.checkedSupabase && this.seededSupabase) return true;
+
+    try {
+      const [{ data, error }, { error: usersError }] = await Promise.all([
+        this.supabase.from('products').select('id').limit(1),
+        this.supabase.from('users').select('id').limit(1),
+      ]);
+
+      if (error || usersError) {
+        console.warn(
+          'Supabase unavailable or schema not initialized yet; using local persistence fallback:',
+          error?.message || usersError?.message,
+        );
+        this.supabase = null;
+        return false;
       }
+
+      if (!data || data.length === 0) {
+        const rows = SEED_PRODUCTS.map(toSupabaseProductRow);
+        const { error: insertError } = await this.supabase
+          .from('products')
+          .insert(rows);
+        if (insertError) {
+          console.warn('Supabase seed warning:', insertError.message);
+        }
+      }
+
+      this.checkedSupabase = true;
+      this.seededSupabase = true;
+      return true;
+    } catch (err) {
+      console.warn(
+        'Supabase connection unavailable; using local persistence fallback:',
+        err instanceof Error ? err.message : String(err),
+      );
+      this.supabase = null;
+      return false;
     }
-    this.seededSupabase = true;
   }
 
   async listProducts(): Promise<ServerProduct[]> {
-    if (this.supabase) {
-      await this.ensureSupabaseSeeded();
+    if (await this.ensureSupabaseReady() && this.supabase) {
       const { data, error } = await this.supabase
         .from('products')
         .select('*')
@@ -249,8 +271,7 @@ export class StoreDatabase {
   }
 
   async getProductById(id: string): Promise<ServerProduct | null> {
-    if (this.supabase) {
-      await this.ensureSupabaseSeeded();
+    if (await this.ensureSupabaseReady() && this.supabase) {
       const { data, error } = await this.supabase
         .from('products')
         .select('*')
@@ -267,7 +288,7 @@ export class StoreDatabase {
   }
 
   async createProduct(product: ServerProduct): Promise<ServerProduct> {
-    if (this.supabase) {
+    if ((await this.ensureSupabaseReady()) && this.supabase) {
       const { data, error } = await this.supabase
         .from('products')
         .insert(toSupabaseProductRow(product))
@@ -289,7 +310,7 @@ export class StoreDatabase {
     id: string,
     patch: Partial<ServerProduct>,
   ): Promise<ServerProduct | null> {
-    if (this.supabase) {
+    if ((await this.ensureSupabaseReady()) && this.supabase) {
       const existing = await this.getProductById(id);
       if (!existing) return null;
       const merged: ServerProduct = { ...existing, ...patch, id };
@@ -314,7 +335,7 @@ export class StoreDatabase {
   }
 
   async deleteProduct(id: string): Promise<boolean> {
-    if (this.supabase) {
+    if ((await this.ensureSupabaseReady()) && this.supabase) {
       const { error } = await this.supabase.from('products').delete().eq('id', id);
       if (error) {
         console.error('Supabase deleteProduct failed:', error.message);
@@ -339,7 +360,7 @@ export class StoreDatabase {
 
   async findUserByEmail(email: string): Promise<ServerUser | null> {
     const normalized = email.trim().toLowerCase();
-    if (this.supabase) {
+    if ((await this.ensureSupabaseReady()) && this.supabase) {
       const { data, error } = await this.supabase
         .from('users')
         .select('*')
@@ -356,7 +377,7 @@ export class StoreDatabase {
   }
 
   async findUserById(id: string): Promise<ServerUser | null> {
-    if (this.supabase) {
+    if ((await this.ensureSupabaseReady()) && this.supabase) {
       const { data, error } = await this.supabase
         .from('users')
         .select('*')
@@ -379,7 +400,7 @@ export class StoreDatabase {
     passwordHash: string;
   }): Promise<ServerUser> {
     const normalizedEmail = input.email.trim().toLowerCase();
-    if (this.supabase) {
+    if ((await this.ensureSupabaseReady()) && this.supabase) {
       const { data, error } = await this.supabase
         .from('users')
         .insert({
@@ -411,7 +432,7 @@ export class StoreDatabase {
   }
 
   async listUsers(): Promise<ServerUser[]> {
-    if (this.supabase) {
+    if ((await this.ensureSupabaseReady()) && this.supabase) {
       const { data, error } = await this.supabase
         .from('users')
         .select('*')
@@ -426,7 +447,7 @@ export class StoreDatabase {
   }
 
   async isAdminClaimed(): Promise<boolean> {
-    if (this.supabase) {
+    if ((await this.ensureSupabaseReady()) && this.supabase) {
       const { data, error } = await this.supabase
         .from('users')
         .select('id')
@@ -448,7 +469,7 @@ export class StoreDatabase {
     passwordHash: string;
   }): Promise<ServerUser> {
     const normalized = input.email.trim().toLowerCase();
-    if (this.supabase) {
+    if ((await this.ensureSupabaseReady()) && this.supabase) {
       const existing = await this.findUserByEmail(normalized);
       if (existing) {
         const { data, error } = await this.supabase
@@ -503,7 +524,7 @@ export class StoreDatabase {
   }
 
   async listOrders(): Promise<ServerOrder[]> {
-    if (this.supabase) {
+    if ((await this.ensureSupabaseReady()) && this.supabase) {
       const { data, error } = await this.supabase
         .from('orders')
         .select('*')
@@ -520,7 +541,7 @@ export class StoreDatabase {
   }
 
   async listOrdersForUser(userId: string): Promise<ServerOrder[]> {
-    if (this.supabase) {
+    if ((await this.ensureSupabaseReady()) && this.supabase) {
       const { data, error } = await this.supabase
         .from('orders')
         .select('*')
@@ -540,7 +561,7 @@ export class StoreDatabase {
   async getOrderByNumber(orderNumber: string): Promise<ServerOrder | null> {
     const clean = orderNumber.trim().toUpperCase();
     const normalized = clean.startsWith('#') ? clean : `#${clean}`;
-    if (this.supabase) {
+    if ((await this.ensureSupabaseReady()) && this.supabase) {
       const { data, error } = await this.supabase
         .from('orders')
         .select('*')
@@ -560,7 +581,7 @@ export class StoreDatabase {
   }
 
   async createOrder(order: Omit<ServerOrder, 'id' | 'createdAt'>): Promise<ServerOrder> {
-    if (this.supabase) {
+    if ((await this.ensureSupabaseReady()) && this.supabase) {
       const { data, error } = await this.supabase
         .from('orders')
         .insert({
@@ -596,7 +617,7 @@ export class StoreDatabase {
   }
 
   async updateOrderStatus(id: string, status: OrderStatus): Promise<ServerOrder | null> {
-    if (this.supabase) {
+    if ((await this.ensureSupabaseReady()) && this.supabase) {
       const { data, error } = await this.supabase
         .from('orders')
         .update({ status })
@@ -618,7 +639,7 @@ export class StoreDatabase {
   }
 
   async getWishlist(userId: string): Promise<string[]> {
-    if (this.supabase) {
+    if ((await this.ensureSupabaseReady()) && this.supabase) {
       const { data, error } = await this.supabase
         .from('wishlists')
         .select('product_ids')
@@ -637,7 +658,7 @@ export class StoreDatabase {
   }
 
   async setWishlist(userId: string, productIds: string[]): Promise<string[]> {
-    if (this.supabase) {
+    if ((await this.ensureSupabaseReady()) && this.supabase) {
       const { error } = await this.supabase
         .from('wishlists')
         .upsert({
@@ -658,7 +679,7 @@ export class StoreDatabase {
   }
 
   async listSubscribers(): Promise<NewsletterSubscriber[]> {
-    if (this.supabase) {
+    if ((await this.ensureSupabaseReady()) && this.supabase) {
       const { data, error } = await this.supabase
         .from('newsletter_subscribers')
         .select('*')
@@ -678,7 +699,7 @@ export class StoreDatabase {
 
   async addSubscriber(email: string): Promise<NewsletterSubscriber> {
     const normalized = email.trim().toLowerCase();
-    if (this.supabase) {
+    if ((await this.ensureSupabaseReady()) && this.supabase) {
       const { data: existing } = await this.supabase
         .from('newsletter_subscribers')
         .select('*')
@@ -723,7 +744,7 @@ export class StoreDatabase {
   }
 
   async deleteSubscriber(id: string): Promise<boolean> {
-    if (this.supabase) {
+    if ((await this.ensureSupabaseReady()) && this.supabase) {
       const { error } = await this.supabase
         .from('newsletter_subscribers')
         .delete()

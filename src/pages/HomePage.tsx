@@ -27,7 +27,7 @@ export function HomePage({
   const [subscribing, setSubscribing] = useState(false);
   const [subscribeError, setSubscribeError] = useState<string | null>(null);
 
-  const newArrivals = products.filter((p) => p.isNewArrival).slice(0, 4);
+  const newArrivals = products.filter((p) => p.isNewArrival).slice(0, 8);
 
   const handleSubscribe = async (e: FormEvent) => {
     e.preventDefault();
@@ -72,18 +72,18 @@ export function HomePage({
               <p className="font-body text-body-lg text-on-primary text-pretty mb-8 max-w-md">
                 Architectural silhouettes crafted in double-faced cashmere, Italian virgin wool, and fluid mulberry silk.
               </p>
-              <div className="flex flex-wrap items-center gap-4">
+              <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-3 sm:gap-4">
                 <button
                   type="button"
                   onClick={() => onNavigate('men')}
-                  className="inline-flex items-center justify-center bg-surface text-on-surface px-7 py-3.5 rounded-sm font-label text-label-md uppercase tracking-widest hover:bg-surface-variant transition-colors duration-150 whitespace-nowrap"
+                  className="inline-flex items-center justify-center bg-surface text-on-surface px-4 sm:px-7 py-3.5 rounded-sm font-label text-label-md uppercase tracking-widest hover:bg-surface-variant transition-colors duration-150 whitespace-nowrap"
                 >
                   Shop Men
                 </button>
                 <button
                   type="button"
                   onClick={() => onNavigate('women')}
-                  className="inline-flex items-center justify-center bg-primary/60 text-on-primary border border-on-primary px-7 py-3.5 rounded-sm font-label text-label-md uppercase tracking-widest hover:bg-primary/80 transition-colors duration-150 whitespace-nowrap"
+                  className="inline-flex items-center justify-center bg-primary/60 text-on-primary border border-on-primary px-4 sm:px-7 py-3.5 rounded-sm font-label text-label-md uppercase tracking-widest hover:bg-primary/80 transition-colors duration-150 whitespace-nowrap"
                 >
                   Shop Women
                 </button>
@@ -121,7 +121,7 @@ export function HomePage({
               onClick={() => onNavigate(edit.targetRoute)}
               className="group flex flex-col bg-surface h-full text-left"
             >
-              <div className="relative aspect-[3/4] w-full overflow-hidden bg-surface-container-low mb-4">
+              <div className="relative aspect-[4/5] md:aspect-[3/4] w-full overflow-hidden bg-surface-container-low mb-4">
                 <EditorialImage
                   src={edit.image}
                   alt={edit.title}
@@ -178,13 +178,13 @@ export function HomePage({
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 md:gap-8 items-stretch">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-x-3.5 gap-y-6 sm:gap-6 md:gap-8 items-stretch">
             {newArrivals.map((product) => (
               <ProductCard
                 key={product.id}
                 product={product}
                 isWishlisted={wishlistIds.includes(product.id)}
-                cardSurfaceClass="bg-surface p-3"
+                cardSurfaceClass="bg-surface p-2 sm:p-3"
                 onOpenProduct={onOpenProduct}
                 onToggleWishlist={onToggleWishlist}
                 onAddToBag={onAddToBag}
@@ -205,7 +205,7 @@ export function HomePage({
               className="w-full h-full object-cover"
             />
           </div>
-          <div className="lg:col-span-5 p-8 sm:p-12 lg:p-14 flex flex-col justify-center">
+          <div className="lg:col-span-5 p-6 sm:p-12 lg:p-14 flex flex-col justify-center">
             <p className="font-label text-label-sm uppercase tracking-widest text-secondary mb-3">
               Limited Capsule
             </p>
@@ -230,11 +230,11 @@ export function HomePage({
 
       {/* Featured Collections (Dual Split) */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-16 md:pb-24">
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 md:gap-8">
           <button
             type="button"
             onClick={() => onNavigate('men')}
-            className="group relative aspect-[4/3] overflow-hidden bg-surface-container-low flex items-end p-8 text-left"
+            className="group relative aspect-[4/3] overflow-hidden bg-surface-container-low flex items-end p-5 sm:p-8 text-left"
           >
             <EditorialImage
               src={EDITORIAL_IMAGES.mensModernTailoring}
@@ -259,7 +259,7 @@ export function HomePage({
           <button
             type="button"
             onClick={() => onNavigate('women')}
-            className="group relative aspect-[4/3] overflow-hidden bg-surface-container-low flex items-end p-8 text-left"
+            className="group relative aspect-[4/3] overflow-hidden bg-surface-container-low flex items-end p-5 sm:p-8 text-left"
           >
             <EditorialImage
               src={EDITORIAL_IMAGES.womensFluidSilhouettes}

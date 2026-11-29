@@ -376,7 +376,7 @@ export function AdminDashboardPage({
           </h1>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
           <span className="font-body text-body-sm text-on-surface-variant hidden md:inline">
             Signed in as {user?.email}
           </span>
@@ -473,7 +473,7 @@ export function AdminDashboardPage({
           {activeTab === 'overview' && summary && (
             <div className="flex flex-col gap-8">
               {/* 4-Card KPI Strip */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+              <div className="grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4">
                 <div className="bg-surface-container-low border border-outline-variant/70 p-5">
                   <p className="font-label text-label-sm uppercase tracking-wider text-secondary mb-2">
                     Total Revenue

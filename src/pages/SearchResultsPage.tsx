@@ -65,7 +65,7 @@ export function SearchResultsPage({
               }}
               aria-label="Search StyleNest"
               placeholder="Search coats, tailoring, silk, knitwear..."
-              className="flex-1 bg-transparent border-none p-0 font-headline text-headline-md md:text-headline-lg text-on-surface placeholder:text-outline focus:outline-none"
+              className="flex-1 min-w-0 bg-transparent border-none p-0 font-headline text-headline-sm sm:text-headline-md md:text-headline-lg text-on-surface placeholder:text-outline focus:outline-none"
             />
             <button
               type="submit"
@@ -143,7 +143,7 @@ export function SearchResultsPage({
             </button>
           </div>
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 md:gap-8 items-stretch">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-x-3.5 gap-y-6 sm:gap-6 md:gap-8 items-stretch">
             {matches.map((product) => (
               <ProductCard
                 key={product.id}

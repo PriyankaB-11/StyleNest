@@ -32,6 +32,7 @@ const DEPARTMENT_CONFIG: Record<
       { key: 'outerwear', label: 'Outerwear' },
       { key: 'tailoring', label: 'Tailoring' },
       { key: 'knitwear', label: 'Knitwear' },
+      { key: 'accessories', label: 'Footwear & Leather' },
     ],
   },
   women: {
@@ -66,9 +67,6 @@ export function CollectionPage({
     const deptItems = products.filter((p) => {
       if (p.department !== department) return false;
       if (selectedCategory === 'all') return true;
-      if (department === 'men' && selectedCategory === 'outerwear') {
-        return p.category === 'outerwear' || p.category === 'accessories';
-      }
       return p.category === selectedCategory;
     });
 
@@ -106,9 +104,13 @@ export function CollectionPage({
       </section>
 
       {/* Category Filters & Sort Bar */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8 pb-6">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-outline-variant/60 pb-6">
-          <div className="flex flex-wrap items-center gap-2.5" role="group" aria-label="Category filters">
+      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 sm:pt-8 pb-5 sm:pb-6">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-outline-variant/60 pb-5 sm:pb-6">
+          <div
+            className="flex flex-nowrap sm:flex-wrap items-center gap-2 sm:gap-2.5 overflow-x-auto pb-1 sm:pb-0 -mx-4 px-4 sm:mx-0 sm:px-0"
+            role="group"
+            aria-label="Category filters"
+          >
             {config.filters.map((filter) => {
               const active = selectedCategory === filter.key;
               return (
@@ -117,7 +119,7 @@ export function CollectionPage({
                   type="button"
                   onClick={() => setSelectedCategory(filter.key)}
                   aria-pressed={active}
-                  className={`px-5 py-2 rounded-full font-label text-label-sm uppercase tracking-wider transition-colors duration-150 whitespace-nowrap ${
+                  className={`px-4 sm:px-5 py-2 rounded-full font-label text-label-sm uppercase tracking-wider transition-colors duration-150 whitespace-nowrap shrink-0 ${
                     active
                       ? 'bg-primary text-on-primary'
                       : 'bg-transparent text-on-surface border border-outline-variant hover:border-primary'
@@ -129,10 +131,10 @@ export function CollectionPage({
             })}
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center justify-between sm:justify-start gap-3">
             <label
               htmlFor="sort-select"
-              className="font-label text-label-sm uppercase tracking-wider text-on-surface-variant"
+              className="font-label text-label-sm uppercase tracking-wider text-on-surface-variant shrink-0"
             >
               Sort:
             </label>
@@ -140,7 +142,7 @@ export function CollectionPage({
               id="sort-select"
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value as SortOption)}
-              className="bg-surface-container-lowest border border-outline-variant rounded-sm py-2 pl-3 pr-8 font-body text-body-md text-on-surface focus:border-primary focus:outline-none"
+              className="flex-1 sm:flex-initial bg-surface-container-lowest border border-outline-variant rounded-sm py-2 pl-3 pr-8 font-body text-body-md text-on-surface focus:border-primary focus:outline-none"
             >
               <option value="featured">Featured</option>
               <option value="price-asc">Price: Low to High</option>
@@ -152,7 +154,7 @@ export function CollectionPage({
       </section>
 
       {/* Product Grid */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-20">
+      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-16 sm:pb-20">
         {items.length === 0 ? (
           <div className="py-16 text-center bg-surface-container-low border border-outline-variant/60">
             <p className="font-headline text-headline-sm text-on-surface mb-2">
@@ -167,7 +169,7 @@ export function CollectionPage({
             </button>
           </div>
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-8 items-stretch">
+          <div className="grid grid-cols-2 lg:grid-cols-3 gap-x-3.5 gap-y-6 sm:gap-8 items-stretch">
             {items.map((product) => (
               <ProductCard
                 key={product.id}

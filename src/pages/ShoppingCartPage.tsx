@@ -1,3 +1,4 @@
+import { useAuth } from '../context/AuthContext';
 import { formatCurrency } from '../data/catalog';
 import { CartItem, PageRoute } from '../types/store';
 import { EditorialImage } from '../components/EditorialImage';
@@ -17,6 +18,7 @@ export function ShoppingCartPage({
   onUpdateQuantity,
   onRemoveItem,
 }: ShoppingCartPageProps) {
+  const { isAuthenticated } = useAuth();
   const subtotal = items.reduce((sum, item) => sum + item.price * item.quantity, 0);
   const qualifiesFreeShipping = subtotal >= 250 || subtotal === 0;
   const shippingFee = qualifiesFreeShipping ? 0 : 25;
@@ -74,12 +76,12 @@ export function ShoppingCartPage({
             {items.map((item) => (
               <article
                 key={`${item.productId}-${item.color}-${item.size}`}
-                className="py-6 flex flex-col sm:flex-row gap-6"
+                className="py-5 sm:py-6 flex flex-row gap-4 sm:gap-6"
               >
                 <button
                   type="button"
                   onClick={() => onOpenProduct(item.productId)}
-                  className="w-28 sm:w-32 aspect-[3/4] bg-surface-container-low shrink-0 overflow-hidden"
+                  className="w-24 sm:w-32 aspect-[3/4] bg-surface-container-low shrink-0 overflow-hidden"
                 >
                   <EditorialImage
                     src={item.image}
@@ -89,9 +91,9 @@ export function ShoppingCartPage({
                   />
                 </button>
 
-                <div className="flex-1 flex flex-col justify-between gap-4">
-                  <div className="flex items-start justify-between gap-4">
-                    <div>
+                <div className="flex-1 min-w-0 flex flex-col justify-between gap-4">
+                  <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-1.5 sm:gap-4">
+                    <div className="min-w-0">
                       <button
                         type="button"
                         onClick={() => onOpenProduct(item.productId)}
@@ -101,30 +103,30 @@ export function ShoppingCartPage({
                           {item.name}
                         </h2>
                       </button>
-                      <p className="font-body text-body-md text-on-surface-variant mt-1">
-                        Color: {item.color} · Size: {item.size}
+                      <p className="font-body text-body-sm sm:text-body-md text-on-surface-variant mt-0.5 sm:mt-1">
+                        {item.color} · Size {item.size}
                       </p>
                     </div>
-                    <p className="font-body text-body-lg text-on-surface tabular-nums">
+                    <p className="font-body text-body-md sm:text-body-lg text-on-surface tabular-nums shrink-0 font-medium sm:font-normal">
                       {formatCurrency(item.price * item.quantity)}
                     </p>
                   </div>
 
-                  <div className="flex items-center justify-between">
-                    <div className="inline-flex items-center border border-outline-variant rounded-sm px-2 py-1.5 gap-4">
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="inline-flex items-center border border-outline-variant rounded-sm px-1 py-0.5 gap-2">
                       <button
                         type="button"
                         onClick={() =>
                           onUpdateQuantity(item.productId, item.color, item.size, -1)
                         }
                         aria-label={`Decrease quantity for ${item.name}`}
-                        className="text-on-surface hover:text-secondary"
+                        className="w-9 h-9 inline-flex items-center justify-center text-on-surface hover:text-secondary"
                       >
                         <span className="material-symbols-outlined text-title-md" aria-hidden="true">
                           remove
                         </span>
                       </button>
-                      <span className="font-body text-body-md tabular-nums">
+                      <span className="font-body text-body-md tabular-nums min-w-[1.25rem] text-center">
                         {item.quantity}
                       </span>
                       <button
@@ -133,7 +135,7 @@ export function ShoppingCartPage({
                           onUpdateQuantity(item.productId, item.color, item.size, 1)
                         }
                         aria-label={`Increase quantity for ${item.name}`}
-                        className="text-on-surface hover:text-secondary"
+                        className="w-9 h-9 inline-flex items-center justify-center text-on-surface hover:text-secondary"
                       >
                         <span className="material-symbols-outlined text-title-md" aria-hidden="true">
                           add
@@ -144,7 +146,7 @@ export function ShoppingCartPage({
                     <button
                       type="button"
                       onClick={() => onRemoveItem(item.productId, item.color, item.size)}
-                      className="font-label text-label-sm uppercase tracking-wider text-on-surface-variant hover:text-error underline underline-offset-4"
+                      className="py-2 font-label text-label-sm uppercase tracking-wider text-on-surface-variant hover:text-error underline underline-offset-4"
                     >
                       Remove
                     </button>
@@ -192,10 +194,14 @@ export function ShoppingCartPage({
               onClick={() => onNavigate('checkout')}
               className="w-full inline-flex items-center justify-center bg-primary text-on-primary px-7 py-3.5 rounded-sm font-label text-label-md uppercase tracking-widest hover:bg-primary-container transition-colors duration-150 whitespace-nowrap"
             >
-              Proceed to Checkout
+              {isAuthenticated
+                ? 'Proceed to Checkout'
+                : 'Sign Up / Sign In to Checkout'}
             </button>
             <p className="font-body text-body-sm text-on-surface-variant text-center mt-4">
-              Complimentary gift packaging and 30-day returns included.
+              {isAuthenticated
+                ? 'Complimentary gift packaging and 30-day returns included.'
+                : 'Account registration is required before placing an order.'}
             </p>
           </aside>
         </div>

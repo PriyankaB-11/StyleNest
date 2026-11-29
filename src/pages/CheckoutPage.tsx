@@ -18,12 +18,19 @@ export function CheckoutPage({
   onOpenAuth,
   onCompleteOrder,
 }: CheckoutPageProps) {
-  const { user, isAuthenticated, refreshProfile } = useAuth();
+  const { user, isAuthenticated, login, register, refreshProfile } = useAuth();
+
+  const [authTab, setAuthTab] = useState<'register' | 'login'>('register');
+  const [authName, setAuthName] = useState('');
+  const [authEmail, setAuthEmail] = useState('');
+  const [authPassword, setAuthPassword] = useState('');
+  const [authSubmitting, setAuthSubmitting] = useState(false);
+  const [authError, setAuthError] = useState<string | null>(null);
 
   const [form, setForm] = useState<ShippingAddress>({
-    email: user?.email || 'claire.dubois@atelier.com',
-    firstName: user?.name ? user.name.split(' ')[0] || 'Claire' : 'Claire',
-    lastName: user?.name ? user.name.split(' ').slice(1).join(' ') || 'Dubois' : 'Dubois',
+    email: user?.email || '',
+    firstName: user?.name ? user.name.split(' ')[0] || '' : '',
+    lastName: user?.name ? user.name.split(' ').slice(1).join(' ') || '' : '',
     street: '418 Broome Street, Apt 4B',
     city: 'New York',
     state: 'NY',
@@ -52,8 +59,33 @@ export function CheckoutPage({
   const total = subtotal + shippingFee;
   const totalCount = items.reduce((sum, item) => sum + item.quantity, 0);
 
+  const handleAuthSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (authSubmitting) return;
+    setAuthError(null);
+    setAuthSubmitting(true);
+    try {
+      if (authTab === 'register') {
+        await register(authName.trim(), authEmail.trim(), authPassword);
+      } else {
+        await login(authEmail.trim(), authPassword);
+      }
+      setAuthPassword('');
+    } catch (err) {
+      setAuthError(
+        err instanceof Error ? err.message : 'Unable to verify your account.',
+      );
+    } finally {
+      setAuthSubmitting(false);
+    }
+  };
+
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
+    if (!isAuthenticated) {
+      setSubmitError('Please create an account or sign in before placing an order.');
+      return;
+    }
     if (items.length === 0 || submitting) return;
 
     setSubmitError(null);
@@ -69,9 +101,7 @@ export function CheckoutPage({
         })),
       });
 
-      if (isAuthenticated) {
-        await refreshProfile().catch(() => {});
-      }
+      await refreshProfile().catch(() => {});
 
       const dateLabel = new Date(order.createdAt).toLocaleDateString('en-US', {
         month: 'long',
@@ -123,13 +153,149 @@ export function CheckoutPage({
   }
 
   return (
-    <div className="max-w-6xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-10 md:py-16">
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-start">
-        {/* Checkout Form */}
+    <div className="max-w-6xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-8 sm:py-10 md:py-16">
+      <div className="lg:hidden mb-6 bg-surface-container-low border border-outline-variant/60 px-4 py-3.5 flex items-center justify-between gap-4">
+        <span className="font-label text-label-sm uppercase tracking-wider text-on-surface-variant tabular-nums">
+          Order Summary · {totalCount} {totalCount === 1 ? 'Piece' : 'Pieces'}
+        </span>
+        <span className="font-headline text-headline-sm text-on-surface tabular-nums">
+          {formatCurrency(total)}
+        </span>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-14 items-start">
+        {!isAuthenticated ? (
+          <section className="lg:col-span-7 flex flex-col gap-6 sm:gap-8">
+            <div>
+              <p className="font-label text-label-sm uppercase tracking-widest text-secondary mb-2">
+                Step 1 of 2 · Account Required
+              </p>
+              <h1 className="font-display text-display-md-mobile md:text-display-md text-on-surface mb-3">
+                Sign Up to Place Your Order
+              </h1>
+              <p className="font-body text-body-lg text-on-surface-variant text-pretty">
+                Create a StyleNest account or sign in to unlock shipping details, payment, and live atelier order tracking.
+              </p>
+            </div>
+
+            <div className="bg-surface-container-low border border-outline-variant/80 p-5 sm:p-8 flex flex-col gap-6">
+              <div className="flex border-b border-outline-variant gap-6">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAuthTab('register');
+                    setAuthError(null);
+                  }}
+                  className={`pb-3 font-label text-label-md uppercase tracking-widest border-b-2 transition-colors ${
+                    authTab === 'register'
+                      ? 'border-primary text-on-surface'
+                      : 'border-transparent text-on-surface-variant hover:text-on-surface'
+                  }`}
+                >
+                  Create Account
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAuthTab('login');
+                    setAuthError(null);
+                  }}
+                  className={`pb-3 font-label text-label-md uppercase tracking-widest border-b-2 transition-colors ${
+                    authTab === 'login'
+                      ? 'border-primary text-on-surface'
+                      : 'border-transparent text-on-surface-variant hover:text-on-surface'
+                  }`}
+                >
+                  Sign In
+                </button>
+              </div>
+
+              <form onSubmit={handleAuthSubmit} className="flex flex-col gap-4">
+                {authTab === 'register' && (
+                  <label className="flex flex-col gap-1.5">
+                    <span className="font-label text-label-md text-on-surface uppercase">
+                      Full Name
+                    </span>
+                    <input
+                      type="text"
+                      required
+                      minLength={2}
+                      placeholder="Claire Dubois"
+                      value={authName}
+                      onChange={(e) => setAuthName(e.target.value)}
+                      className="w-full bg-surface-container-lowest border border-outline-variant rounded-sm px-4 py-3 font-body text-body-md text-on-surface focus:border-primary focus:outline-none"
+                    />
+                  </label>
+                )}
+
+                <label className="flex flex-col gap-1.5">
+                  <span className="font-label text-label-md text-on-surface uppercase">
+                    Email Address
+                  </span>
+                  <input
+                    type="email"
+                    required
+                    placeholder="name@domain.com"
+                    value={authEmail}
+                    onChange={(e) => setAuthEmail(e.target.value)}
+                    className="w-full bg-surface-container-lowest border border-outline-variant rounded-sm px-4 py-3 font-body text-body-md text-on-surface focus:border-primary focus:outline-none"
+                  />
+                </label>
+
+                <label className="flex flex-col gap-1.5">
+                  <span className="font-label text-label-md text-on-surface uppercase">
+                    Password {authTab === 'register' ? '(Min 8 characters)' : ''}
+                  </span>
+                  <input
+                    type="password"
+                    required
+                    minLength={authTab === 'register' ? 8 : 1}
+                    placeholder="••••••••"
+                    value={authPassword}
+                    onChange={(e) => setAuthPassword(e.target.value)}
+                    className="w-full bg-surface-container-lowest border border-outline-variant rounded-sm px-4 py-3 font-body text-body-md text-on-surface focus:border-primary focus:outline-none"
+                  />
+                </label>
+
+                {authError && (
+                  <div
+                    role="alert"
+                    className="p-3.5 bg-error-container text-on-error-container font-body text-body-sm border border-error/20"
+                  >
+                    {authError}
+                  </div>
+                )}
+
+                <button
+                  type="submit"
+                  disabled={authSubmitting}
+                  className="mt-2 w-full bg-primary text-on-primary px-7 py-4 rounded-sm font-label text-label-md uppercase tracking-widest hover:bg-primary-container transition-colors duration-150 disabled:opacity-60"
+                >
+                  {authSubmitting
+                    ? 'Verifying Account...'
+                    : authTab === 'register'
+                      ? 'Create Account & Continue to Shipping'
+                      : 'Sign In & Continue to Shipping'}
+                </button>
+              </form>
+
+              <div className="pt-2 border-t border-outline-variant/60 flex items-center justify-between gap-4 text-body-sm font-body text-on-surface-variant">
+                <span>Need the full account modal?</span>
+                <button
+                  type="button"
+                  onClick={onOpenAuth}
+                  className="font-label text-label-sm uppercase tracking-wider text-on-surface underline underline-offset-4 hover:text-secondary"
+                >
+                  Open Sign In Window
+                </button>
+              </div>
+            </div>
+          </section>
+        ) : (
         <form onSubmit={handleSubmit} className="lg:col-span-7 flex flex-col gap-10">
           <div>
             <p className="font-label text-label-sm uppercase tracking-widest text-secondary mb-2">
-              Step 1 of 2
+              Step 2 of 2
             </p>
             <h1 className="font-display text-display-md-mobile md:text-display-md text-on-surface">
               Shipping &amp; Payment
@@ -142,18 +308,10 @@ export function CheckoutPage({
               <h2 className="font-headline text-headline-sm text-on-surface">
                 Contact Information
               </h2>
-              {isAuthenticated && user ? (
+              {user && (
                 <span className="font-body text-body-sm text-on-surface-variant">
                   Signed in as <span className="text-on-surface">{user.email}</span>
                 </span>
-              ) : (
-                <button
-                  type="button"
-                  onClick={onOpenAuth}
-                  className="font-label text-label-sm uppercase tracking-wider text-secondary underline underline-offset-4 hover:text-on-surface"
-                >
-                  Sign in to save order to your account
-                </button>
               )}
             </div>
             <label className="flex flex-col gap-1.5">
@@ -317,6 +475,7 @@ export function CheckoutPage({
               : `Complete Order — ${formatCurrency(total)}`}
           </button>
         </form>
+        )}
 
         {/* Order Summary Sidebar */}
         <aside className="lg:col-span-5 bg-surface-container-low p-6 sm:p-8 border border-outline-variant/60">

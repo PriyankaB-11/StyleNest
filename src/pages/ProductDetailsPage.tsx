@@ -45,12 +45,12 @@ export function ProductDetailsPage({
   };
 
   return (
-    <div className="pb-12">
+    <div className="pb-24 lg:pb-12">
       {/* Breadcrumb */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-4">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-5 pb-3 sm:pt-6 sm:pb-4">
         <nav
           aria-label="Breadcrumb"
-          className="flex items-center gap-2 font-label text-label-sm uppercase tracking-wider text-on-surface-variant"
+          className="flex flex-wrap items-center gap-x-2 gap-y-1 font-label text-label-sm uppercase tracking-wider text-on-surface-variant"
         >
           <button
             type="button"
@@ -68,16 +68,16 @@ export function ProductDetailsPage({
             {product.department === 'women' ? "Women's Collection" : "Men's Collection"}
           </button>
           <span aria-hidden="true">/</span>
-          <span className="text-on-surface">{product.name}</span>
+          <span className="text-on-surface truncate max-w-[200px] sm:max-w-none">{product.name}</span>
         </nav>
       </div>
 
       {/* Product Detail Split */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 md:py-10">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-start">
+      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 sm:py-6 md:py-10">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-14 items-start">
           {/* Left: Gallery */}
-          <div className="lg:col-span-7 grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div className="sm:col-span-2 aspect-[3/4] bg-surface-container-low overflow-hidden">
+          <div className="lg:col-span-7 grid grid-cols-2 gap-2.5 sm:gap-4">
+            <div className="col-span-2 aspect-[3/4] bg-surface-container-low overflow-hidden">
               <EditorialImage
                 src={selectedImage}
                 alt={`${product.name} editorial view`}
@@ -280,6 +280,23 @@ export function ProductDetailsPage({
           </div>
         </div>
       </section>
+
+      {/* Mobile Sticky Quick-Add Bar */}
+      <div className="fixed bottom-0 inset-x-0 z-30 lg:hidden bg-surface/95 backdrop-blur-md border-t border-outline-variant px-4 py-3 flex items-center justify-between gap-4 shadow-lg">
+        <div className="min-w-0">
+          <p className="font-title text-body-md text-on-surface truncate">{product.name}</p>
+          <p className="font-body text-body-sm text-on-surface-variant tabular-nums">
+            {formatCurrency(product.price)} · Size {selectedSize}
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={handleAdd}
+          className="bg-primary text-on-primary px-5 py-3 rounded-sm font-label text-label-sm uppercase tracking-widest hover:bg-primary-container transition-colors whitespace-nowrap shrink-0"
+        >
+          {addedFeedback ? 'Added' : 'Add to Bag'}
+        </button>
+      </div>
     </div>
   );
 }

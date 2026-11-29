@@ -337,7 +337,7 @@ function AppContent() {
     route !== 'checkout' && route !== 'confirmation' && route !== 'admin';
 
   return (
-    <div className="bg-surface text-on-surface antialiased min-h-screen flex flex-col">
+    <div className="bg-surface text-on-surface antialiased min-h-screen flex flex-col overflow-x-hidden">
       <Navbar
         currentRoute={route}
         cartCount={cartCount}

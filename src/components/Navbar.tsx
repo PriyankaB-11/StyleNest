@@ -128,17 +128,25 @@ export function Navbar({
 
   return (
     <>
-      <div className="bg-primary text-on-primary py-2.5 px-4 text-center">
+      <div className="bg-primary text-on-primary py-2 sm:py-2.5 px-4 text-center">
         <p className="font-label text-label-sm uppercase tracking-widest">
-          Complimentary Express Shipping on Orders Over $250 — Autumn / Winter Atelier Now Live
+          <span className="sm:hidden">Complimentary Shipping Over $250</span>
+          <span className="hidden sm:inline">
+            Complimentary Express Shipping on Orders Over $250 — Autumn / Winter Atelier Now Live
+          </span>
         </p>
       </div>
 
-      <header className="sticky top-0 z-40 bg-surface border-b border-outline-variant">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 md:h-20 flex items-center justify-between gap-4">
+      <header className="sticky top-0 z-40 bg-surface/95 backdrop-blur-sm border-b border-outline-variant">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 md:h-20 flex items-center justify-between gap-2 sm:gap-4">
           {/* Top-Left Brand Logo */}
           <div className="flex items-center shrink-0">
-            <BrandLogo onClick={() => onNavigate('home')} />
+            <BrandLogo
+              onClick={() => {
+                setMobileMenuOpen(false);
+                onNavigate('home');
+              }}
+            />
           </div>
 
           {/* Centered Desktop Primary Navigation */}
@@ -174,12 +182,15 @@ export function Navbar({
           </nav>
 
           {/* Top-Right Utilities & Mobile Menu Trigger */}
-          <div className="flex items-center gap-3 sm:gap-5 shrink-0">
+          <div className="flex items-center gap-1 sm:gap-5 shrink-0">
             <button
               type="button"
-              onClick={() => onNavigate('search')}
+              onClick={() => {
+                setMobileMenuOpen(false);
+                onNavigate('search');
+              }}
               aria-label="Search collections"
-              className={`inline-flex items-center gap-1.5 transition-colors duration-150 whitespace-nowrap shrink-0 ${
+              className={`inline-flex items-center justify-center min-w-[40px] min-h-[40px] sm:min-w-0 sm:min-h-0 gap-1.5 transition-colors duration-150 whitespace-nowrap shrink-0 ${
                 currentRoute === 'search'
                   ? 'text-on-surface underline underline-offset-4'
                   : 'text-on-surface hover:text-secondary'
@@ -253,9 +264,12 @@ export function Navbar({
 
             <button
               type="button"
-              onClick={() => onNavigate('cart')}
-              aria-label="Shopping Bag"
-              className={`inline-flex items-center gap-1.5 transition-colors duration-150 whitespace-nowrap shrink-0 ${
+              onClick={() => {
+                setMobileMenuOpen(false);
+                onNavigate('cart');
+              }}
+              aria-label={`Shopping Bag (${cartCount} items)`}
+              className={`inline-flex items-center justify-center min-h-[40px] px-1.5 sm:px-0 sm:min-h-0 gap-1.5 transition-colors duration-150 whitespace-nowrap shrink-0 ${
                 currentRoute === 'cart'
                   ? 'text-on-surface underline underline-offset-4'
                   : 'text-on-surface hover:text-secondary'
@@ -264,17 +278,18 @@ export function Navbar({
               <span className="material-symbols-outlined text-title-lg" aria-hidden="true">
                 shopping_bag
               </span>
-              <span className="font-label text-label-md uppercase tracking-wider tabular-nums">
-                Bag ({cartCount})
+              <span className="font-label text-label-sm sm:text-label-md uppercase tracking-wider tabular-nums">
+                <span className="sm:hidden">({cartCount})</span>
+                <span className="hidden sm:inline">Bag ({cartCount})</span>
               </span>
             </button>
 
             <button
               type="button"
               onClick={() => setMobileMenuOpen((prev) => !prev)}
-              aria-label="Open navigation menu"
+              aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
               aria-expanded={mobileMenuOpen}
-              className="md:hidden inline-flex items-center justify-center w-9 h-9 text-on-surface"
+              className="md:hidden inline-flex items-center justify-center w-10 h-10 text-on-surface hover:text-secondary"
             >
               <span className="material-symbols-outlined text-headline-sm" aria-hidden="true">
                 {mobileMenuOpen ? 'close' : 'menu'}
@@ -284,17 +299,22 @@ export function Navbar({
         </div>
 
         {mobileMenuOpen && (
-          <div className="md:hidden border-t border-outline-variant bg-surface px-4 py-4">
-            <nav className="flex flex-col gap-3">
+          <div className="md:hidden border-t border-outline-variant bg-surface px-4 py-5 shadow-xl max-h-[calc(100vh-4rem)] overflow-y-auto">
+            <nav aria-label="Mobile Navigation" className="flex flex-col divide-y divide-outline-variant/50">
               <button
                 type="button"
                 onClick={() => {
                   setMobileMenuOpen(false);
                   onNavigate('men');
                 }}
-                className="text-left font-label text-label-lg uppercase tracking-wider py-1.5 text-on-surface"
+                className={`flex items-center justify-between text-left font-label text-label-lg uppercase tracking-wider py-3.5 ${
+                  currentRoute === 'men' ? 'text-secondary font-medium' : 'text-on-surface'
+                }`}
               >
-                Men
+                <span>Men&apos;s Collection</span>
+                <span className="material-symbols-outlined text-title-md text-outline" aria-hidden="true">
+                  chevron_right
+                </span>
               </button>
               <button
                 type="button"
@@ -302,9 +322,14 @@ export function Navbar({
                   setMobileMenuOpen(false);
                   onNavigate('women');
                 }}
-                className="text-left font-label text-label-lg uppercase tracking-wider py-1.5 text-on-surface"
+                className={`flex items-center justify-between text-left font-label text-label-lg uppercase tracking-wider py-3.5 ${
+                  currentRoute === 'women' ? 'text-secondary font-medium' : 'text-on-surface'
+                }`}
               >
-                Women
+                <span>Women&apos;s Collection</span>
+                <span className="material-symbols-outlined text-title-md text-outline" aria-hidden="true">
+                  chevron_right
+                </span>
               </button>
               <button
                 type="button"
@@ -312,9 +337,12 @@ export function Navbar({
                   setMobileMenuOpen(false);
                   onNavigate('home', 'new-arrivals');
                 }}
-                className="text-left font-label text-label-lg uppercase tracking-wider py-1.5 text-on-surface"
+                className="flex items-center justify-between text-left font-label text-label-lg uppercase tracking-wider py-3.5 text-on-surface"
               >
-                New Arrivals
+                <span>New Arrivals</span>
+                <span className="material-symbols-outlined text-title-md text-outline" aria-hidden="true">
+                  chevron_right
+                </span>
               </button>
               <button
                 type="button"
@@ -322,9 +350,25 @@ export function Navbar({
                   setMobileMenuOpen(false);
                   onNavigate('home', 'collections');
                 }}
-                className="text-left font-label text-label-lg uppercase tracking-wider py-1.5 text-on-surface"
+                className="flex items-center justify-between text-left font-label text-label-lg uppercase tracking-wider py-3.5 text-on-surface"
               >
-                Collections
+                <span>Collections</span>
+                <span className="material-symbols-outlined text-title-md text-outline" aria-hidden="true">
+                  chevron_right
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  onNavigate('search');
+                }}
+                className="flex items-center justify-between text-left font-label text-label-lg uppercase tracking-wider py-3.5 text-on-surface"
+              >
+                <span>Search Archive</span>
+                <span className="material-symbols-outlined text-title-md text-outline" aria-hidden="true">
+                  search
+                </span>
               </button>
               <button
                 type="button"
@@ -336,9 +380,12 @@ export function Navbar({
                     onOpenAuth();
                   }
                 }}
-                className="text-left font-label text-label-lg uppercase tracking-wider py-1.5 text-on-surface"
+                className="flex items-center justify-between text-left font-label text-label-lg uppercase tracking-wider py-3.5 text-on-surface"
               >
-                {isAuthenticated ? `Account (${firstName})` : 'Sign In / Register'}
+                <span>{isAuthenticated ? `Account (${firstName})` : 'Sign In / Register'}</span>
+                <span className="material-symbols-outlined text-title-md text-outline" aria-hidden="true">
+                  person
+                </span>
               </button>
               <button
                 type="button"
@@ -346,9 +393,12 @@ export function Navbar({
                   setMobileMenuOpen(false);
                   onOpenWishlist();
                 }}
-                className="text-left font-label text-label-lg uppercase tracking-wider py-1.5 text-on-surface"
+                className="flex items-center justify-between text-left font-label text-label-lg uppercase tracking-wider py-3.5 text-on-surface"
               >
-                Saved Wishlist ({wishlistCount})
+                <span>Saved Wishlist ({wishlistCount})</span>
+                <span className="material-symbols-outlined text-title-md text-outline" aria-hidden="true">
+                  favorite
+                </span>
               </button>
               <button
                 type="button"
@@ -356,9 +406,12 @@ export function Navbar({
                   setMobileMenuOpen(false);
                   onNavigate('admin');
                 }}
-                className="text-left font-label text-label-lg uppercase tracking-wider py-1.5 text-secondary"
+                className="flex items-center justify-between text-left font-label text-label-lg uppercase tracking-wider py-3.5 text-secondary"
               >
-                Admin Dashboard
+                <span>Admin Dashboard</span>
+                <span className="material-symbols-outlined text-title-md text-secondary" aria-hidden="true">
+                  admin_panel_settings
+                </span>
               </button>
             </nav>
           </div>

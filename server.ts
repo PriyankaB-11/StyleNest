@@ -78,7 +78,8 @@ function slugifyId(name: string): string {
 }
 
 // Health check
-app.get('/api/health', (_req: Request, res: Response) => {
+app.get('/api/health', async (_req: Request, res: Response) => {
+  await db.ensureSupabaseReady();
   res.json({
     ok: true,
     storage: db.isSupabaseActive() ? 'supabase' : 'local',
@@ -146,12 +147,18 @@ app.post('/api/newsletter', async (req: Request, res: Response) => {
   }
 });
 
-// Public / Authenticated: Place Order (Server-Verified Pricing)
+// Authenticated Customer: Place Order (Compulsory Sign Up / Sign In + Server-Verified Pricing)
 app.post(
   '/api/orders',
-  optionalAuth,
+  requireAuth,
   async (req: AuthenticatedRequest, res: Response) => {
     try {
+      if (!req.auth) {
+        res.status(401).json({
+          error: 'Please create an account or sign in before placing an order.',
+        });
+        return;
+      }
       const shippingRaw = req.body?.shipping as Partial<ShippingAddress> | undefined;
       const itemsRaw = Array.isArray(req.body?.items)
         ? (req.body.items as Array<{
@@ -447,6 +454,7 @@ app.put('/api/wishlist', requireAuth, async (req: AuthenticatedRequest, res: Res
 app.get('/api/admin/status', async (_req: Request, res: Response) => {
   try {
     const envPasscode = process.env.ADMIN_PASSCODE?.trim() ?? '';
+    await db.ensureSupabaseReady();
     const adminClaimed = await db.isAdminClaimed();
     res.json({
       envPasscodeConfigured: envPasscode.length > 0,
