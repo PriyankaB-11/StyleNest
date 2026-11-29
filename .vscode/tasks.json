@@ -1,0 +1,60 @@
+{
+	"version": "2.0.0",
+	"tasks": [
+		{
+			"label": "Install dependencies",
+			"type": "shell",
+			"command": "npm install",
+			"args": [],
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "Run StyleNest",
+			"type": "shell",
+			"command": "npm run dev",
+			"args": [],
+			"isBackground": true,
+			"problemMatcher": []
+		},
+		{
+			"label": "Run StyleNest (Node 22)",
+			"type": "shell",
+			"command": "npx -y node@22 node_modules/tsx/dist/cli.mjs server.ts",
+			"args": [],
+			"isBackground": true,
+			"problemMatcher": []
+		},
+		{
+			"label": "Check StyleNest",
+			"type": "shell",
+			"command": "curl -I http://localhost:3000",
+			"args": [],
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "Check StyleNest HTTP",
+			"type": "shell",
+			"command": "curl.exe",
+			"args": [
+				"-I",
+				"http://localhost:3000"
+			],
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "Verify StyleNest",
+			"type": "shell",
+			"command": "Invoke-WebRequest",
+			"args": [
+				"-Uri",
+				"http://localhost:3000",
+				"-UseBasicParsing"
+			],
+			"isBackground": false,
+			"problemMatcher": []
+		}
+	]
+}
