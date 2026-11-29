@@ -27,7 +27,7 @@ export function HomePage({
   const [subscribing, setSubscribing] = useState(false);
   const [subscribeError, setSubscribeError] = useState<string | null>(null);
 
-  const newArrivals = products.filter((p) => p.isNewArrival).slice(0, 8);
+  const newArrivals = products.filter((p) => p.isNewArrival).slice(0, 10);
 
   const handleSubscribe = async (e: FormEvent) => {
     e.preventDefault();

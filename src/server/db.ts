@@ -202,15 +202,21 @@ function mapSupabaseUser(row: Record<string, unknown>): ServerUser {
 
 export class StoreDatabase {
   private supabase: SupabaseClient | null;
+  private authClient: SupabaseClient | null;
   private seededSupabase = false;
   private checkedSupabase = false;
 
   constructor() {
     this.supabase = getSupabaseClient();
+    this.authClient = getSupabaseClient();
   }
 
   public isSupabaseActive(): boolean {
     return this.supabase !== null;
+  }
+
+  public isSupabaseAuthActive(): boolean {
+    return this.authClient !== null;
   }
 
   public async ensureSupabaseReady(): Promise<boolean> {
@@ -219,24 +225,26 @@ export class StoreDatabase {
 
     try {
       const [{ data, error }, { error: usersError }] = await Promise.all([
-        this.supabase.from('products').select('id').limit(1),
+        this.supabase.from('products').select('id'),
         this.supabase.from('users').select('id').limit(1),
       ]);
 
       if (error || usersError) {
         console.warn(
-          'Supabase unavailable or schema not initialized yet; using local persistence fallback:',
+          'Supabase tables unavailable or schema not initialized yet; using local persistence fallback for tables:',
           error?.message || usersError?.message,
         );
         this.supabase = null;
         return false;
       }
 
-      if (!data || data.length === 0) {
-        const rows = SEED_PRODUCTS.map(toSupabaseProductRow);
+      const existingIds = new Set((data || []).map((row) => String(row.id)));
+      const missingSeeds = SEED_PRODUCTS.filter((p) => !existingIds.has(p.id));
+      if (missingSeeds.length > 0) {
+        const rows = missingSeeds.map(toSupabaseProductRow);
         const { error: insertError } = await this.supabase
           .from('products')
-          .insert(rows);
+          .upsert(rows, { onConflict: 'id', ignoreDuplicates: true });
         if (insertError) {
           console.warn('Supabase seed warning:', insertError.message);
         }
@@ -358,6 +366,131 @@ export class StoreDatabase {
     await this.updateProduct(productId, { stock: nextStock });
   }
 
+  private async findSupabaseAuthUserByEmail(
+    email: string,
+  ): Promise<{ id: string; email: string; name: string; role: UserRole; createdAt: string } | null> {
+    if (!this.authClient) return null;
+    const normalized = email.trim().toLowerCase();
+    try {
+      const { data, error } = await this.authClient.auth.admin.listUsers({
+        page: 1,
+        perPage: 1000,
+      });
+      if (error || !data?.users) return null;
+      const match = data.users.find((u) => u.email?.toLowerCase() === normalized);
+      if (!match || !match.email) return null;
+      const meta = (match.user_metadata || {}) as Record<string, unknown>;
+      return {
+        id: match.id,
+        email: match.email.toLowerCase(),
+        name:
+          typeof meta.name === 'string' && meta.name.trim()
+            ? meta.name.trim()
+            : match.email.split('@')[0],
+        role: meta.role === 'admin' ? 'admin' : 'customer',
+        createdAt: match.created_at || new Date().toISOString(),
+      };
+    } catch {
+      return null;
+    }
+  }
+
+  async verifySupabaseAuthPassword(
+    email: string,
+    password: string,
+  ): Promise<{ id: string; email: string; name: string; role: UserRole; createdAt: string } | null> {
+    const ephemeral = getSupabaseClient();
+    if (!ephemeral) return null;
+    try {
+      const { data, error } = await ephemeral.auth.signInWithPassword({
+        email: email.trim().toLowerCase(),
+        password,
+      });
+      if (error || !data?.user || !data.user.email) return null;
+      const meta = (data.user.user_metadata || {}) as Record<string, unknown>;
+      return {
+        id: data.user.id,
+        email: data.user.email.toLowerCase(),
+        name:
+          typeof meta.name === 'string' && meta.name.trim()
+            ? meta.name.trim()
+            : data.user.email.split('@')[0],
+        role: meta.role === 'admin' ? 'admin' : 'customer',
+        createdAt: data.user.created_at || new Date().toISOString(),
+      };
+    } catch {
+      return null;
+    }
+  }
+
+  async ensureSupabaseAuthUser(input: {
+    email: string;
+    password: string;
+    name: string;
+    role: UserRole;
+  }): Promise<string | null> {
+    if (!this.authClient) return null;
+    const normalized = input.email.trim().toLowerCase();
+    const { data, error } = await this.authClient.auth.admin.createUser({
+      email: normalized,
+      password: input.password,
+      email_confirm: true,
+      user_metadata: {
+        name: input.name.trim(),
+        role: input.role,
+      },
+    });
+    if (!error && data?.user) {
+      return data.user.id;
+    }
+    const existing = await this.findSupabaseAuthUserByEmail(normalized);
+    return existing?.id ?? null;
+  }
+
+  async upsertMirroredUser(input: {
+    id: string;
+    email: string;
+    name: string;
+    role: UserRole;
+    passwordHash: string;
+    createdAt?: string;
+  }): Promise<ServerUser> {
+    const normalizedEmail = input.email.trim().toLowerCase();
+    if ((await this.ensureSupabaseReady()) && this.supabase) {
+      const existing = await this.findUserByEmail(normalizedEmail);
+      if (existing) return existing;
+      const { data, error } = await this.supabase
+        .from('users')
+        .insert({
+          id: input.id,
+          email: normalizedEmail,
+          name: input.name.trim(),
+          role: input.role,
+          password_hash: input.passwordHash,
+        })
+        .select('*')
+        .single();
+      if (!error && data) {
+        return mapSupabaseUser(data as Record<string, unknown>);
+      }
+    }
+
+    const store = readLocalStore();
+    const existing = store.users.find((u) => u.email.toLowerCase() === normalizedEmail);
+    if (existing) return existing;
+    const created: ServerUser = {
+      id: input.id,
+      email: normalizedEmail,
+      name: input.name.trim(),
+      role: input.role,
+      passwordHash: input.passwordHash,
+      createdAt: input.createdAt || new Date().toISOString(),
+    };
+    store.users.push(created);
+    writeLocalStore(store);
+    return created;
+  }
+
   async findUserByEmail(email: string): Promise<ServerUser | null> {
     const normalized = email.trim().toLowerCase();
     if ((await this.ensureSupabaseReady()) && this.supabase) {
@@ -370,10 +503,25 @@ export class StoreDatabase {
         console.error('Supabase findUserByEmail failed:', error.message);
         throw new Error('Unable to look up account.');
       }
-      return data ? mapSupabaseUser(data as Record<string, unknown>) : null;
+      if (data) return mapSupabaseUser(data as Record<string, unknown>);
+    } else {
+      const store = readLocalStore();
+      const localMatch = store.users.find((u) => u.email.toLowerCase() === normalized);
+      if (localMatch) return localMatch;
     }
-    const store = readLocalStore();
-    return store.users.find((u) => u.email.toLowerCase() === normalized) ?? null;
+
+    const authMatch = await this.findSupabaseAuthUserByEmail(normalized);
+    if (authMatch) {
+      return {
+        id: authMatch.id,
+        email: authMatch.email,
+        name: authMatch.name,
+        role: authMatch.role,
+        passwordHash: 'supabase-auth-managed',
+        createdAt: authMatch.createdAt,
+      };
+    }
+    return null;
   }
 
   async findUserById(id: string): Promise<ServerUser | null> {
@@ -387,10 +535,35 @@ export class StoreDatabase {
         console.error('Supabase findUserById failed:', error.message);
         throw new Error('Unable to load account.');
       }
-      return data ? mapSupabaseUser(data as Record<string, unknown>) : null;
+      if (data) return mapSupabaseUser(data as Record<string, unknown>);
+    } else {
+      const store = readLocalStore();
+      const localMatch = store.users.find((u) => u.id === id);
+      if (localMatch) return localMatch;
     }
-    const store = readLocalStore();
-    return store.users.find((u) => u.id === id) ?? null;
+
+    if (this.authClient) {
+      try {
+        const { data, error } = await this.authClient.auth.admin.getUserById(id);
+        if (!error && data?.user?.email) {
+          const meta = (data.user.user_metadata || {}) as Record<string, unknown>;
+          return {
+            id: data.user.id,
+            email: data.user.email.toLowerCase(),
+            name:
+              typeof meta.name === 'string' && meta.name.trim()
+                ? meta.name.trim()
+                : data.user.email.split('@')[0],
+            role: meta.role === 'admin' ? 'admin' : 'customer',
+            passwordHash: 'supabase-auth-managed',
+            createdAt: data.user.created_at || new Date().toISOString(),
+          };
+        }
+      } catch {
+        // ignore lookup failure
+      }
+    }
+    return null;
   }
 
   async createUser(input: {
@@ -398,28 +571,68 @@ export class StoreDatabase {
     name: string;
     role: UserRole;
     passwordHash: string;
+    password?: string;
   }): Promise<ServerUser> {
     const normalizedEmail = input.email.trim().toLowerCase();
+    let authUserId: string | undefined;
+
+    if (this.authClient && input.password) {
+      const { data: authData, error: authError } =
+        await this.authClient.auth.admin.createUser({
+          email: normalizedEmail,
+          password: input.password,
+          email_confirm: true,
+          user_metadata: {
+            name: input.name.trim(),
+            role: input.role,
+          },
+        });
+      if (authError) {
+        const msg = authError.message.toLowerCase();
+        if (msg.includes('already') || msg.includes('registered') || msg.includes('exists')) {
+          throw new Error('EMAIL_EXISTS');
+        }
+        console.error('Supabase Auth admin.createUser failed:', authError.message);
+        throw new Error('Unable to register user in Supabase Authentication.');
+      }
+      authUserId = authData.user?.id;
+    }
+
     if ((await this.ensureSupabaseReady()) && this.supabase) {
+      const payload: Record<string, unknown> = {
+        email: normalizedEmail,
+        name: input.name.trim(),
+        role: input.role,
+        password_hash: input.passwordHash,
+      };
+      if (authUserId) {
+        payload.id = authUserId;
+      }
       const { data, error } = await this.supabase
         .from('users')
-        .insert({
-          email: normalizedEmail,
-          name: input.name.trim(),
-          role: input.role,
-          password_hash: input.passwordHash,
-        })
+        .insert(payload)
         .select('*')
         .single();
       if (error) {
         console.error('Supabase createUser failed:', error.message);
+        if (authUserId) {
+          return {
+            id: authUserId,
+            email: normalizedEmail,
+            name: input.name.trim(),
+            role: input.role,
+            passwordHash: input.passwordHash,
+            createdAt: new Date().toISOString(),
+          };
+        }
         throw new Error('Unable to create user account.');
       }
       return mapSupabaseUser(data as Record<string, unknown>);
     }
+
     const store = readLocalStore();
     const user: ServerUser = {
-      id: crypto.randomUUID(),
+      id: authUserId || crypto.randomUUID(),
       email: normalizedEmail,
       name: input.name.trim(),
       role: input.role,
@@ -432,6 +645,7 @@ export class StoreDatabase {
   }
 
   async listUsers(): Promise<ServerUser[]> {
+    let baseUsers: ServerUser[] = [];
     if ((await this.ensureSupabaseReady()) && this.supabase) {
       const { data, error } = await this.supabase
         .from('users')
@@ -441,9 +655,45 @@ export class StoreDatabase {
         console.error('Supabase listUsers failed:', error.message);
         throw new Error('Unable to load customer accounts.');
       }
-      return (data || []).map((r) => mapSupabaseUser(r as Record<string, unknown>));
+      baseUsers = (data || []).map((r) => mapSupabaseUser(r as Record<string, unknown>));
+    } else {
+      baseUsers = readLocalStore().users;
     }
-    return readLocalStore().users;
+
+    if (!this.authClient) return baseUsers;
+
+    try {
+      const { data: authList, error: authErr } = await this.authClient.auth.admin.listUsers({
+        page: 1,
+        perPage: 1000,
+      });
+      if (authErr || !authList?.users) return baseUsers;
+
+      const byEmail = new Map(baseUsers.map((u) => [u.email.toLowerCase(), u]));
+      for (const au of authList.users) {
+        if (!au.email) continue;
+        const lower = au.email.toLowerCase();
+        if (!byEmail.has(lower)) {
+          const meta = (au.user_metadata || {}) as Record<string, unknown>;
+          byEmail.set(lower, {
+            id: au.id,
+            email: lower,
+            name:
+              typeof meta.name === 'string' && meta.name.trim()
+                ? meta.name.trim()
+                : lower.split('@')[0],
+            role: meta.role === 'admin' ? 'admin' : 'customer',
+            passwordHash: 'supabase-auth-managed',
+            createdAt: au.created_at || new Date().toISOString(),
+          });
+        }
+      }
+      return Array.from(byEmail.values()).sort(
+        (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+      );
+    } catch {
+      return baseUsers;
+    }
   }
 
   async isAdminClaimed(): Promise<boolean> {
@@ -467,11 +717,21 @@ export class StoreDatabase {
     email: string;
     name: string;
     passwordHash: string;
+    password?: string;
   }): Promise<ServerUser> {
     const normalized = input.email.trim().toLowerCase();
+    if (this.authClient && input.password) {
+      await this.ensureSupabaseAuthUser({
+        email: normalized,
+        password: input.password,
+        name: input.name,
+        role: 'admin',
+      });
+    }
+
     if ((await this.ensureSupabaseReady()) && this.supabase) {
       const existing = await this.findUserByEmail(normalized);
-      if (existing) {
+      if (existing && existing.passwordHash !== 'supabase-auth-managed') {
         const { data, error } = await this.supabase
           .from('users')
           .update({
@@ -508,8 +768,9 @@ export class StoreDatabase {
       };
       adminUser = store.users[idx];
     } else {
+      const authMatch = await this.findSupabaseAuthUserByEmail(normalized);
       adminUser = {
-        id: crypto.randomUUID(),
+        id: authMatch?.id || crypto.randomUUID(),
         email: normalized,
         name: input.name.trim(),
         role: 'admin',

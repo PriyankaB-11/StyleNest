@@ -20,6 +20,9 @@ export const EDITORIAL_IMAGES = {
   obsidianBoots: '/src/assets/images/obsidian_leather_boots_1795930596772.jpg',
   champagneBlouse: '/src/assets/images/champagne_silk_blouse_1795930597222.jpg',
   stoneKnitPolo: '/src/assets/images/stone_knit_polo_1795930598289.jpg',
+  charcoalOvercoat: '/src/assets/images/charcoal_wool_overcoat_1795931592646.jpg',
+  midnightSilkDress: '/src/assets/images/midnight_silk_slip_dress_1795931593000.jpg',
+  saddleCrossbody: '/src/assets/images/saddle_leather_crossbody_1795931593422.jpg',
 };
 
 export const PRODUCTS: Product[] = [
@@ -278,6 +281,65 @@ export const PRODUCTS: Product[] = [
       { label: 'XL', available: true },
     ],
     defaultSize: 'M',
+  },
+  {
+    id: 'midnight-silk-evening-dress',
+    name: 'Midnight Silk Evening Dress',
+    subtitle: 'Espresso Obsidian',
+    department: 'women',
+    category: 'dresses',
+    categoryLabel: 'Dresses & Silk',
+    price: 440,
+    isNewArrival: true,
+    isFeatured: true,
+    collectionKicker: 'Womenswear Evening',
+    description:
+      'Bias-cut midi evening dress draped from luminous 30-momme mulberry silk charmeuse with delicate rouleau straps and a fluid cowl neckline.',
+    composition: '100% Mulberry Silk Charmeuse. Specialist dry clean.',
+    origin: 'Finished in Como, Italy.',
+    image: EDITORIAL_IMAGES.midnightSilkDress,
+    gallery: [
+      EDITORIAL_IMAGES.midnightSilkDress,
+      EDITORIAL_IMAGES.ivorySilkDress,
+    ],
+    colors: [
+      { name: 'Espresso Obsidian', swatchClass: 'bg-primary' },
+      { name: 'Champagne Ivory', swatchClass: 'bg-surface-container-low' },
+    ],
+    sizes: [
+      { label: 'XS', available: true },
+      { label: 'S', available: true },
+      { label: 'M', available: true },
+      { label: 'L', available: true },
+    ],
+    defaultSize: 'S',
+  },
+  {
+    id: 'saddle-leather-crossbody',
+    name: 'Saddle Leather Crossbody',
+    subtitle: 'Burnished Saddle',
+    department: 'women',
+    category: 'accessories',
+    categoryLabel: 'Leather Goods',
+    price: 490,
+    isNewArrival: true,
+    isFeatured: false,
+    collectionKicker: 'Leather Goods',
+    description:
+      'Structured everyday crossbody crafted from vegetable-tanned saddle calfskin with brushed brass clasp hardware and suede-lined interior gussets.',
+    composition: '100% Full-Grain Italian Calfskin; Suede lining.',
+    origin: 'Handcrafted in Florence, Italy.',
+    image: EDITORIAL_IMAGES.saddleCrossbody,
+    gallery: [
+      EDITORIAL_IMAGES.saddleCrossbody,
+      EDITORIAL_IMAGES.calfskinTote,
+    ],
+    colors: [
+      { name: 'Burnished Saddle', swatchClass: 'bg-secondary' },
+      { name: 'Obsidian Black', swatchClass: 'bg-primary' },
+    ],
+    sizes: [{ label: 'OS', available: true }],
+    defaultSize: 'OS',
   },
   {
     id: 'double-breasted-wool-blazer',
@@ -552,6 +614,38 @@ export const PRODUCTS: Product[] = [
     colors: [
       { name: 'Warm Stone', swatchClass: 'bg-surface-variant' },
       { name: 'Charcoal Black', swatchClass: 'bg-primary' },
+    ],
+    sizes: [
+      { label: 'S', available: true },
+      { label: 'M', available: true },
+      { label: 'L', available: true },
+      { label: 'XL', available: true },
+    ],
+    defaultSize: 'M',
+  },
+  {
+    id: 'charcoal-virgin-wool-overcoat',
+    name: 'Charcoal Virgin Wool Overcoat',
+    subtitle: 'Deep Charcoal',
+    department: 'men',
+    category: 'outerwear',
+    categoryLabel: 'Outerwear',
+    price: 760,
+    isNewArrival: false,
+    isFeatured: true,
+    collectionKicker: 'Menswear Atelier',
+    description:
+      'Tailored single-breasted longline overcoat cut from double-faced virgin wool melton with crisp notched lapels and horn button closure.',
+    composition: '100% Double-Faced Virgin Wool; Cupro lining.',
+    origin: 'Tailored in Milan, Italy.',
+    image: EDITORIAL_IMAGES.charcoalOvercoat,
+    gallery: [
+      EDITORIAL_IMAGES.charcoalOvercoat,
+      EDITORIAL_IMAGES.mensTailoring,
+    ],
+    colors: [
+      { name: 'Deep Charcoal', swatchClass: 'bg-primary' },
+      { name: 'Muted Sand', swatchClass: 'bg-surface-variant' },
     ],
     sizes: [
       { label: 'S', available: true },

@@ -83,6 +83,7 @@ app.get('/api/health', async (_req: Request, res: Response) => {
   res.json({
     ok: true,
     storage: db.isSupabaseActive() ? 'supabase' : 'local',
+    supabaseAuth: db.isSupabaseAuthActive(),
   });
 });
 
@@ -349,12 +350,17 @@ app.post('/api/auth/register', async (req: Request, res: Response) => {
       name,
       role: 'customer',
       passwordHash: hashPassword(password),
+      password,
     });
 
     const publicUser = toPublicUser(user);
     const token = signAuthToken(publicUser);
     res.status(201).json({ token, user: publicUser });
   } catch (err) {
+    if (err instanceof Error && err.message === 'EMAIL_EXISTS') {
+      res.status(409).json({ error: 'An account with this email already exists.' });
+      return;
+    }
     console.error('POST /api/auth/register error:', err);
     res.status(500).json({ error: 'Unable to create account.' });
   }
@@ -372,8 +378,37 @@ app.post('/api/auth/login', async (req: Request, res: Response) => {
       return;
     }
 
-    const user = await db.findUserByEmail(email);
-    if (!user || !verifyPassword(password, user.passwordHash)) {
+    let user = await db.findUserByEmail(email);
+    let authenticated = false;
+
+    if (user && user.passwordHash !== 'supabase-auth-managed') {
+      if (verifyPassword(password, user.passwordHash)) {
+        authenticated = true;
+        await db.ensureSupabaseAuthUser({
+          email: user.email,
+          password,
+          name: user.name,
+          role: user.role,
+        });
+      }
+    }
+
+    if (!authenticated) {
+      const sbUser = await db.verifySupabaseAuthPassword(email, password);
+      if (sbUser) {
+        authenticated = true;
+        user = await db.upsertMirroredUser({
+          id: sbUser.id,
+          email: sbUser.email,
+          name: sbUser.name,
+          role: sbUser.role,
+          passwordHash: hashPassword(password),
+          createdAt: sbUser.createdAt,
+        });
+      }
+    }
+
+    if (!user || !authenticated) {
       res.status(401).json({ error: 'Invalid email or password.' });
       return;
     }
@@ -507,6 +542,7 @@ app.post('/api/admin/claim', async (req: Request, res: Response) => {
       email,
       name,
       passwordHash: hashPassword(password),
+      password,
     });
 
     const publicUser = toPublicUser(adminUser);
