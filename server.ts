@@ -938,9 +938,14 @@ async function startServer() {
     });
   }
 
-  app.listen(PORT, '0.0.0.0', () => {
+    app.listen(PORT, '0.0.0.0', () => {
     console.log(`StyleNest server running on http://0.0.0.0:${PORT}`);
   });
 }
 
-startServer();
+export default app;
+
+// Start the standalone server only during local development.
+if (!process.env.VERCEL) {
+  startServer();
+}
