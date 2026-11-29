@@ -1,10 +1,12 @@
 import { FormEvent, useState } from 'react';
-import { EDITORIAL_IMAGES, PRODUCTS, TRENDING_EDITS } from '../data/catalog';
+import { EDITORIAL_IMAGES, TRENDING_EDITS } from '../data/catalog';
+import { api } from '../lib/api';
 import { PageRoute, Product } from '../types/store';
 import { EditorialImage } from '../components/EditorialImage';
 import { ProductCard } from '../components/ProductCard';
 
 interface HomePageProps {
+  products: Product[];
   wishlistIds: string[];
   onNavigate: (route: PageRoute, sectionId?: string) => void;
   onOpenProduct: (productId: string) => void;
@@ -13,6 +15,7 @@ interface HomePageProps {
 }
 
 export function HomePage({
+  products,
   wishlistIds,
   onNavigate,
   onOpenProduct,
@@ -21,14 +24,28 @@ export function HomePage({
 }: HomePageProps) {
   const [email, setEmail] = useState('');
   const [subscribed, setSubscribed] = useState(false);
+  const [subscribing, setSubscribing] = useState(false);
+  const [subscribeError, setSubscribeError] = useState<string | null>(null);
 
-  const newArrivals = PRODUCTS.filter((p) => p.isNewArrival).slice(0, 4);
+  const newArrivals = products.filter((p) => p.isNewArrival).slice(0, 4);
 
-  const handleSubscribe = (e: FormEvent) => {
+  const handleSubscribe = async (e: FormEvent) => {
     e.preventDefault();
-    if (!email.trim()) return;
-    setSubscribed(true);
-    setEmail('');
+    const trimmed = email.trim();
+    if (!trimmed) return;
+    setSubscribeError(null);
+    setSubscribing(true);
+    try {
+      await api.subscribeNewsletter(trimmed);
+      setSubscribed(true);
+      setEmail('');
+    } catch (err) {
+      setSubscribeError(
+        err instanceof Error ? err.message : 'Unable to complete subscription.',
+      );
+    } finally {
+      setSubscribing(false);
+    }
   };
 
   return (
@@ -289,6 +306,7 @@ export function HomePage({
               onChange={(e) => {
                 setEmail(e.target.value);
                 if (subscribed) setSubscribed(false);
+                if (subscribeError) setSubscribeError(null);
               }}
               aria-label="Email address"
               placeholder="Enter your email address"
@@ -296,11 +314,22 @@ export function HomePage({
             />
             <button
               type="submit"
-              className="bg-primary text-on-primary px-7 py-3 rounded-sm font-label text-label-md uppercase tracking-widest hover:bg-primary-container transition-colors duration-150 whitespace-nowrap"
+              disabled={subscribing}
+              className="bg-primary text-on-primary px-7 py-3 rounded-sm font-label text-label-md uppercase tracking-widest hover:bg-primary-container transition-colors duration-150 whitespace-nowrap disabled:opacity-60"
             >
-              {subscribed ? 'Subscribed' : 'Subscribe'}
+              {subscribing ? 'Joining...' : subscribed ? 'Subscribed' : 'Subscribe'}
             </button>
           </form>
+          {subscribeError && (
+            <p role="alert" className="mt-3 font-body text-body-sm text-error">
+              {subscribeError}
+            </p>
+          )}
+          {subscribed && !subscribeError && (
+            <p className="mt-3 font-body text-body-sm text-success">
+              You are now registered for seasonal StyleNest lookbooks and private releases.
+            </p>
+          )}
         </div>
       </section>
     </div>

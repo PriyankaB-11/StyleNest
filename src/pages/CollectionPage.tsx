@@ -1,9 +1,9 @@
 import { useMemo, useState } from 'react';
-import { PRODUCTS } from '../data/catalog';
 import { Department, Product } from '../types/store';
 import { ProductCard } from '../components/ProductCard';
 
 interface CollectionPageProps {
+  products: Product[];
   department: Department;
   wishlistIds: string[];
   onOpenProduct: (productId: string) => void;
@@ -50,6 +50,7 @@ const DEPARTMENT_CONFIG: Record<
 };
 
 export function CollectionPage({
+  products,
   department,
   wishlistIds,
   onOpenProduct,
@@ -62,7 +63,7 @@ export function CollectionPage({
   const config = DEPARTMENT_CONFIG[department];
 
   const items = useMemo(() => {
-    const deptItems = PRODUCTS.filter((p) => {
+    const deptItems = products.filter((p) => {
       if (p.department !== department) return false;
       if (selectedCategory === 'all') return true;
       if (department === 'men' && selectedCategory === 'outerwear') {
@@ -80,7 +81,7 @@ export function CollectionPage({
       sorted.sort((a, b) => Number(Boolean(b.isNewArrival)) - Number(Boolean(a.isNewArrival)));
     }
     return sorted;
-  }, [department, selectedCategory, sortBy]);
+  }, [products, department, selectedCategory, sortBy]);
 
   return (
     <div>

@@ -1,29 +1,19 @@
 import { CartItem, Product } from '../types/store';
 
 export const EDITORIAL_IMAGES = {
-  hero: 'https://lh3.googleusercontent.com/aida/ALJJyrCgE2a-0WekZZm4Sd5nX1LTscQBp1p28Q7Tk4FqSsHGoobMtp3fRuLTiMw15F58UL5jwCSzYYLitzsVizF6ifpiZaSHyJHTATV3LrN9ot6WbA6geH-mTh75qAAsnV1WYrH6vemXp6fx9Yn4zc56-lfOEh87Gh1f8izXeRva5NOT_xnsKe80Q6PH5ShEUcTLAifLjTK4GNJUSt6GoqY43XLSMwIOl8KjozcuOvOUGZe8nESPqBTMw526HQ',
-  mensTailoring:
-    'https://lh3.googleusercontent.com/aida/ALJJyrB9xZv01pREZUNwsWhNp0D1RQHcGMv2AIuWIVcx6aXrGL_HmjAr-px-hk21vp5HRI054ti9eA6-lvRsiCWeSzVaoxNBYR_u7Ht0HT3vWYOxLeensaovDY6JbOjgdLHkqag_ERiVatt6b2ATV38o0Wf1UeQQ0IIRauMZI2zvDveQ9Nbgj8WRmFtV-i3pDRmGao4TiOxkAR17GdTog2NRIjfEJ8ONrpWfn9RqQZjMZ-yr2XrIgUwgRY5zpm9YHMySgA',
-  cashmereKnitwear:
-    'https://lh3.googleusercontent.com/aida/ALJJyrDb9zToXXadpWf-2gg0fGQkzncRjv7JUZvzYXgpOqgFXzzUAcll7JEy8mcyxJi-S3qFl27YbdNccyPBFVBYWjA_ikAMIkvQ1wxQQ6R0dHgaaTvGnoKP6M2rTcqqikfvB6UpFGDj8OadY9FSdv35if7UnAB0o4ksDy4Zbh_df57Z7A_zGW4oHmMKTTpbK_keOXn5_8jOQsYh3xGBDQ6LHnmaqasvS062chVJ_mYa8qbf8GxL-OPJ7bNGIjNqOh0g',
-  signatureOuterwear:
-    'https://lh3.googleusercontent.com/aida/ALJJyrBYIDbtRzvVOgqs7600OB5GEhPt5WbXhoWbt3Wi4-G5iwutMv-PZGYNjgSrCdJP9ttR6Dg84nahKjavDdOm-Xdg-jwwuMyGHMqnnTjut9L8jBzfo_p_e0zmVxFresQnPR1HY2JtMQhCxvB_tSZ_VGULl9fy7WnU7KIBmN1gswiaZlH92qPHJA9OQ9MKR1k7lPj_DelArYiGOfgy8-D_vAgimZdRmb3ziEtS9CgFRJzezRSjVnzyvZ3OdAF_KeNHsQ',
-  cashmereBeltedCoat:
-    'https://lh3.googleusercontent.com/aida/ALJJyrB-1qUt79CLkfjzgdpptYTk89j6NdhbDNsCL9HbZ9OQenOJ5EePaJV4R0x1FJSrEiCyJ-5Thrvgt3RgYS3OQN85jt-RzbVES0iBu73wsyNDAmPZUeKjWApSZr6FK7lL9X8qSzPi-39G116VmjLbIh2ENfjQm2JWfQPhH0tUwIwjtt1bnuMN-IihXk11HWWbGLYLFS_yGRi6oSltkAdh7HmcWxQMYEhOswJLBuUuAq354WSwCti9QrhaoAYN4LctT1M',
-  sandTailoredBlazer:
-    'https://lh3.googleusercontent.com/aida/ALJJyrCxwyGOSY4VPNVc9Tg3DPsQfaH5ENE7NAYe_gRVmxCcWV8EDy20YFXC31JzExSYZcXWnXlSZjPeGexvkU1VPxaEjH8g7w0EnO2NU6Yd94Q3PoDtJXSc-ZQlkF2B1R_pt6Bpbv4QcfI_E5M_aoj9mAcPtD_DDD9y8PoOUvSGZ7iivyAjhRrFeHbgbMJbGQedJZcuWljgfgoCUzqI86OYOtZcfJ8hjbiVuvr6DZvfw84iQ_OcccoTxt1XW9K0KMJ_Pg',
-  ivorySilkDress:
-    'https://lh3.googleusercontent.com/aida/ALJJyrCfIM555GyHHO8uqtaaHoyYiwhIysUVU4pYntBJ5kOrGBsTYM18_2uGSSa1LE_8XbjkIO7eYeJeCa2rTCtOFG0oVYckUI1z32sMFfXM06FZMW6ctcfXflQ1d4nz91mmJ9Do-LZ5XJwkxZ2nuQ-dioktxJfMF5nS7mpiG02Am9F0ISiIkzhIsfVdDiHQow-Z9aZ1fMV5_1ns-3KT5KLOYeVQJFDhTWOVYPvjXsXZMHjf5BNKpBu_JPrmmkv96Q',
-  calfskinTote:
-    'https://lh3.googleusercontent.com/aida/ALJJyrCM2T-y7GJav37eNTD0D5wMs4lkLTCmYTzFF7OvosH8-H5EJnCCLRIg9QkqNMDPjEzgecL9-hmbMEfpy9Zl7ZuDOxPxshkN-lRip4q1Vqf0MNAuNnSPR3CT3HZOTJsBtLjvASu-gJFjjrLb-CEHNTCiBfYZg6f2L_cCM9D3-SH48B-7bIt7AWvygInzl8wsxHGJdSq8gJqlYtijeBsvE6lO99Gr6hsUxPJFWjj5UPynngzH3UeRgMphGwvXrMpj',
-  cashmereCapsuleBanner:
-    'https://lh3.googleusercontent.com/aida/ALJJyrAI_woqSf8iIMhstjD6f7y_Tg93GtV2tPRXXM2L50l7h0fUDfa9UXOtWk6j6aGZzmezUetrQ69ay-HN4xXCThTKRzjmUQoqm1qO4ISvibWSRmimD2LdIbSpFPCKiZacX2GvPCQVdUw3klff3CBGMB-QWWkW2q1a8_fbdkFZ7nYlzXQUQeTWxZJOFLBt4itH7fbtqlKT-kZrUE2OgQ0eiYSd6jHikBcb8-LcIMTzK1vEilJK0a3W',
-  mensModernTailoring:
-    'https://lh3.googleusercontent.com/aida/ALJJyrA1sZFOZlC6dZcbx-S_Q35kLqJ0BDxlXvZq6dwk-i4KiAfcPxQ9HTYv4NUPFdXfCkZ144oiq_pBSQ8nQtuROUqp8O0HTJw2Kh7LOytedWTMHWVnOPOV6nli0L5qEmVmvoYzbxwf8_Mqm6IMrb9VtC2f3rbQ0-kuoAIhSPqD0N8KexY6vV2PZnuaIutXU5uHfb_WemQpLoJlF9Yx-_53m84x7RSLW0QA4ZQq8rD6t2Mnh0pwxz7uWnPwYYdlJu3i',
-  womensFluidSilhouettes:
-    'https://lh3.googleusercontent.com/aida/ALJJyrDU-mSA-c-L9uNrcFMKIeZm13FGu52kIBS6CCf1XpD1NloiuUNDSa-CeLJIJKlCKcFrvgML-h6QYbhpB0jjVpi0sea_hD_fzA5M-i4FngXL14810mrqpl-pTy7uPF8tNaEEQyBBAsYDau95YU4AGTD4mZlYDjzRc5fhWbxSHorJYj_i5kYV9K4nFB9imYuoeiuZoP8PSieAfiUAxgwHzyZ5g1Jvf8KeCZGf0gDLLu9NFNRyuVDRCMXp0oYMbBXQE8k',
-  fineMerinoCrewneck:
-    'https://lh3.googleusercontent.com/aida/ALJJyrCc26Ts1eQipstRXS32IZzny5hN6mfUwE2mgYXTcjg1_abbRmhkvQSNQ9Obiv2EtuYMVaMgs4l9SFsjo9fRowg-cFpQxN9ZpOITqQDgFrFhisNUnesUzTsOK3R3Vw9pcP7ky-cnsIMU3FltiOlWLRT5n1uOaudnn906VAyFM42G1Q6u-v6LPN1GfRN-4oN_VsTRh78PQ8ONm5XbVHIAS8BxPT0UAqyPtE4iyrUE-k9VYXmKVLOb8WZWV7hZGxkz',
+  hero: '/src/assets/images/atelier_hero_banner_1795928630778.jpg',
+  mensTailoring: '/src/assets/images/double_breasted_charcoal_blazer_1795929013156.jpg',
+  cashmereKnitwear: '/src/assets/images/cashmere_knitwear_edit_1795928633237.jpg',
+  signatureOuterwear: '/src/assets/images/camel_wool_wrap_coat_1795929013583.jpg',
+  cashmereBeltedCoat: '/src/assets/images/cashmere_belted_coat_1795928631291.jpg',
+  sandTailoredBlazer: '/src/assets/images/mens_tailored_blazer_1795928633093.jpg',
+  ivorySilkDress: '/src/assets/images/ivory_silk_dress_1795928633223.jpg',
+  calfskinTote: '/src/assets/images/atelier_calfskin_tote_1795928631948.jpg',
+  cashmereCapsuleBanner: '/src/assets/images/merino_charcoal_crewneck_1795929013585.jpg',
+  mensModernTailoring: '/src/assets/images/gabardine_trench_coat_1795929013198.jpg',
+  womensFluidSilhouettes: '/src/assets/images/wide_leg_ivory_silk_tailoring_1795929015357.jpg',
+  fineMerinoCrewneck: '/src/assets/images/merino_charcoal_crewneck_1795929013585.jpg',
+  pleatedWoolTrousers: '/src/assets/images/pleated_wool_trousers_men_1795929014223.jpg',
 };
 
 export const PRODUCTS: Product[] = [
@@ -263,9 +253,9 @@ export const PRODUCTS: Product[] = [
       'Relaxed full-leg trousers with deep double front pleats, side-tab waist adjusters, and crisp pressed creases for fluid movement.',
     composition: '100% Virgin Wool Flannel.',
     origin: 'Tailored in Milan, Italy.',
-    image: EDITORIAL_IMAGES.womensFluidSilhouettes,
+    image: EDITORIAL_IMAGES.pleatedWoolTrousers,
     gallery: [
-      EDITORIAL_IMAGES.womensFluidSilhouettes,
+      EDITORIAL_IMAGES.pleatedWoolTrousers,
       EDITORIAL_IMAGES.mensTailoring,
     ],
     colors: [
@@ -280,31 +270,6 @@ export const PRODUCTS: Product[] = [
       { label: 'XL', available: false },
     ],
     defaultSize: 'M',
-  },
-  {
-    id: 'mens-atelier-weekender',
-    name: 'Atelier Calfskin Weekender',
-    subtitle: 'Warm Taupe',
-    department: 'men',
-    category: 'accessories',
-    categoryLabel: 'Outerwear & Carry',
-    price: 540,
-    collectionKicker: 'Atelier Leather',
-    description:
-      'Structured architectural travel carryall in supple full-grain calfskin with reinforced bridle handles and brushed palladium hardware.',
-    composition: '100% Full-Grain Italian Calfskin.',
-    origin: 'Handcrafted in Florence, Italy.',
-    image: EDITORIAL_IMAGES.calfskinTote,
-    gallery: [
-      EDITORIAL_IMAGES.calfskinTote,
-      EDITORIAL_IMAGES.mensModernTailoring,
-    ],
-    colors: [
-      { name: 'Warm Taupe', swatchClass: 'bg-tertiary' },
-      { name: 'Charcoal Black', swatchClass: 'bg-primary' },
-    ],
-    sizes: [{ label: 'OS', available: true }],
-    defaultSize: 'OS',
   },
   {
     id: 'oatmeal-cashmere-pullover',

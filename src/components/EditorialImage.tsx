@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 interface EditorialImageProps {
   src: string;
@@ -14,6 +14,10 @@ export function EditorialImage({
   fallbackLabel,
 }: EditorialImageProps) {
   const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    setFailed(false);
+  }, [src]);
 
   if (failed || !src) {
     return (

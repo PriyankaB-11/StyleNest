@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useAuth } from '../context/AuthContext';
 import { PageRoute } from '../types/store';
 
 interface NavbarProps {
@@ -7,6 +8,56 @@ interface NavbarProps {
   wishlistCount: number;
   onNavigate: (route: PageRoute, sectionId?: string) => void;
   onOpenWishlist: () => void;
+  onOpenAuth: () => void;
+}
+
+function BrandLogo({ onClick }: { onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label="StyleNest Home"
+      className="inline-flex items-center gap-2.5 text-on-surface hover:text-secondary transition-colors whitespace-nowrap shrink-0 group"
+    >
+      <svg
+        width="30"
+        height="30"
+        viewBox="0 0 32 32"
+        fill="none"
+        xmlns="http://www.w3.org/2000/svg"
+        aria-hidden="true"
+        className="w-7 h-7 md:w-8 md:h-8 shrink-0 text-primary group-hover:text-secondary transition-colors"
+      >
+        <rect
+          x="1.5"
+          y="1.5"
+          width="29"
+          height="29"
+          rx="1.5"
+          stroke="currentColor"
+          strokeWidth="1.25"
+        />
+        <path
+          d="M19.5 10.5C19.5 8.85 18.05 7.75 16 7.75C13.75 7.75 12.25 9.05 12.25 10.95C12.25 13.2 14.5 14.05 16.65 14.9C18.95 15.8 20.25 16.95 20.25 19.35C20.25 21.65 18.35 23.25 15.75 23.25C13.35 23.25 11.75 21.85 11.5 19.8"
+          stroke="currentColor"
+          strokeWidth="1.4"
+          strokeLinecap="round"
+        />
+        <line
+          x1="8"
+          y1="26"
+          x2="24"
+          y2="26"
+          stroke="currentColor"
+          strokeWidth="0.9"
+          strokeOpacity="0.5"
+        />
+      </svg>
+      <span className="font-headline text-headline-md md:text-headline-lg tracking-tight leading-none">
+        StyleNest
+      </span>
+    </button>
+  );
 }
 
 export function Navbar({
@@ -15,31 +66,28 @@ export function Navbar({
   wishlistCount,
   onNavigate,
   onOpenWishlist,
+  onOpenAuth,
 }: NavbarProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const { user, isAuthenticated, isAdmin } = useAuth();
 
   if (currentRoute === 'checkout') {
     return (
       <header className="sticky top-0 z-40 bg-surface border-b border-outline-variant">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 md:h-20 flex items-center justify-between gap-4">
-          <button
-            type="button"
-            onClick={() => onNavigate('cart')}
-            className="inline-flex items-center gap-2 font-label text-label-md uppercase tracking-wider text-on-surface hover:text-secondary transition-colors whitespace-nowrap shrink-0"
-          >
-            <span className="material-symbols-outlined text-title-lg" aria-hidden="true">
-              arrow_back
-            </span>
-            <span className="hidden sm:inline">Back to Bag</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => onNavigate('home')}
-            className="font-headline text-headline-md md:text-headline-lg tracking-tight text-on-surface whitespace-nowrap shrink-0"
-          >
-            StyleNest
-          </button>
+          <div className="flex items-center gap-4 sm:gap-6">
+            <BrandLogo onClick={() => onNavigate('home')} />
+            <button
+              type="button"
+              onClick={() => onNavigate('cart')}
+              className="inline-flex items-center gap-1.5 font-label text-label-sm uppercase tracking-wider text-on-surface-variant hover:text-on-surface transition-colors whitespace-nowrap shrink-0 border-l border-outline-variant pl-4 sm:pl-6"
+            >
+              <span className="material-symbols-outlined text-title-md" aria-hidden="true">
+                arrow_back
+              </span>
+              <span className="hidden sm:inline">Back to Bag</span>
+            </button>
+          </div>
 
           <div className="inline-flex items-center gap-1.5 text-on-surface-variant font-label text-label-sm uppercase tracking-wider whitespace-nowrap shrink-0">
             <span className="material-symbols-outlined text-title-md" aria-hidden="true">
@@ -55,13 +103,14 @@ export function Navbar({
   if (currentRoute === 'confirmation') {
     return (
       <header className="bg-surface border-b border-outline-variant">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 md:h-20 flex items-center justify-center">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 md:h-20 flex items-center justify-between">
+          <BrandLogo onClick={() => onNavigate('home')} />
           <button
             type="button"
             onClick={() => onNavigate('home')}
-            className="font-headline text-headline-md md:text-headline-lg tracking-tight text-on-surface whitespace-nowrap shrink-0"
+            className="font-label text-label-sm uppercase tracking-wider text-on-surface-variant hover:text-on-surface"
           >
-            StyleNest
+            Return to Storefront
           </button>
         </div>
       </header>
@@ -75,6 +124,8 @@ export function Navbar({
         : 'text-on-surface hover:text-secondary'
     }`;
 
+  const firstName = user?.name ? user.name.split(' ')[0] : 'Account';
+
   return (
     <>
       <div className="bg-primary text-on-primary py-2.5 px-4 text-center">
@@ -85,18 +136,12 @@ export function Navbar({
 
       <header className="sticky top-0 z-40 bg-surface border-b border-outline-variant">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 md:h-20 flex items-center justify-between gap-4">
-          <button
-            type="button"
-            onClick={() => setMobileMenuOpen((prev) => !prev)}
-            aria-label="Open navigation menu"
-            aria-expanded={mobileMenuOpen}
-            className="md:hidden inline-flex items-center justify-center w-10 h-10 text-on-surface"
-          >
-            <span className="material-symbols-outlined text-headline-sm" aria-hidden="true">
-              {mobileMenuOpen ? 'close' : 'menu'}
-            </span>
-          </button>
+          {/* Top-Left Brand Logo */}
+          <div className="flex items-center shrink-0">
+            <BrandLogo onClick={() => onNavigate('home')} />
+          </div>
 
+          {/* Centered Desktop Primary Navigation */}
           <nav aria-label="Primary" className="hidden md:flex items-center gap-7">
             <button
               type="button"
@@ -128,14 +173,7 @@ export function Navbar({
             </button>
           </nav>
 
-          <button
-            type="button"
-            onClick={() => onNavigate('home')}
-            className="font-headline text-headline-md md:text-headline-lg tracking-tight text-on-surface whitespace-nowrap shrink-0"
-          >
-            StyleNest
-          </button>
-
+          {/* Top-Right Utilities & Mobile Menu Trigger */}
           <div className="flex items-center gap-3 sm:gap-5 shrink-0">
             <button
               type="button"
@@ -154,6 +192,44 @@ export function Navbar({
                 Search
               </span>
             </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                if (isAuthenticated) {
+                  onNavigate('account');
+                } else {
+                  onOpenAuth();
+                }
+              }}
+              aria-label={isAuthenticated ? 'Client Account' : 'Sign In'}
+              className={`hidden sm:inline-flex items-center gap-1.5 transition-colors duration-150 whitespace-nowrap shrink-0 ${
+                currentRoute === 'account'
+                  ? 'text-on-surface underline underline-offset-4'
+                  : 'text-on-surface hover:text-secondary'
+              }`}
+            >
+              <span className="material-symbols-outlined text-title-lg" aria-hidden="true">
+                person
+              </span>
+              <span className="hidden lg:inline font-label text-label-md uppercase tracking-wider max-w-[90px] truncate">
+                {isAuthenticated ? firstName : 'Sign In'}
+              </span>
+            </button>
+
+            {isAdmin && (
+              <button
+                type="button"
+                onClick={() => onNavigate('admin')}
+                className={`hidden md:inline-flex items-center gap-1 font-label text-label-md uppercase tracking-wider transition-colors whitespace-nowrap shrink-0 ${
+                  currentRoute === 'admin'
+                    ? 'text-on-surface underline underline-offset-4'
+                    : 'text-secondary hover:text-on-surface'
+                }`}
+              >
+                Admin
+              </button>
+            )}
 
             <button
               type="button"
@@ -190,6 +266,18 @@ export function Navbar({
               </span>
               <span className="font-label text-label-md uppercase tracking-wider tabular-nums">
                 Bag ({cartCount})
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen((prev) => !prev)}
+              aria-label="Open navigation menu"
+              aria-expanded={mobileMenuOpen}
+              className="md:hidden inline-flex items-center justify-center w-9 h-9 text-on-surface"
+            >
+              <span className="material-symbols-outlined text-headline-sm" aria-hidden="true">
+                {mobileMenuOpen ? 'close' : 'menu'}
               </span>
             </button>
           </div>
@@ -242,11 +330,35 @@ export function Navbar({
                 type="button"
                 onClick={() => {
                   setMobileMenuOpen(false);
+                  if (isAuthenticated) {
+                    onNavigate('account');
+                  } else {
+                    onOpenAuth();
+                  }
+                }}
+                className="text-left font-label text-label-lg uppercase tracking-wider py-1.5 text-on-surface"
+              >
+                {isAuthenticated ? `Account (${firstName})` : 'Sign In / Register'}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileMenuOpen(false);
                   onOpenWishlist();
                 }}
                 className="text-left font-label text-label-lg uppercase tracking-wider py-1.5 text-on-surface"
               >
                 Saved Wishlist ({wishlistCount})
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  onNavigate('admin');
+                }}
+                className="text-left font-label text-label-lg uppercase tracking-wider py-1.5 text-secondary"
+              >
+                Admin Dashboard
               </button>
             </nav>
           </div>

@@ -1,0 +1,176 @@
+import { FormEvent, useState } from 'react';
+import { useAuth } from '../context/AuthContext';
+
+interface AuthModalProps {
+  open: boolean;
+  onClose: () => void;
+  onAuthSuccess?: (wishlistIds?: string[]) => void;
+}
+
+export function AuthModal({ open, onClose, onAuthSuccess }: AuthModalProps) {
+  const { login, register } = useAuth();
+  const [mode, setMode] = useState<'login' | 'register'>('login');
+  const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  if (!open) return null;
+
+  const handleSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    setSubmitting(true);
+    try {
+      if (mode === 'login') {
+        const res = await login(email, password);
+        onAuthSuccess?.(res.wishlistIds);
+      } else {
+        await register(name, email, password);
+        onAuthSuccess?.();
+      }
+      setPassword('');
+      onClose();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Authentication failed.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-primary/60"
+      role="dialog"
+      aria-modal="true"
+      aria-label={mode === 'login' ? 'Sign In' : 'Create Account'}
+      onClick={onClose}
+    >
+      <div
+        className="w-full max-w-md bg-surface border border-outline-variant p-7 sm:p-9 shadow-2xl"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-start justify-between gap-4 pb-4 border-b border-outline-variant mb-6">
+          <div>
+            <p className="font-label text-label-sm uppercase tracking-widest text-secondary mb-1">
+              StyleNest Client Account
+            </p>
+            <h2 className="font-headline text-headline-md text-on-surface">
+              {mode === 'login' ? 'Sign In' : 'Create Account'}
+            </h2>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close modal"
+            className="w-9 h-9 inline-flex items-center justify-center text-on-surface hover:text-secondary"
+          >
+            <span className="material-symbols-outlined text-title-lg" aria-hidden="true">
+              close
+            </span>
+          </button>
+        </div>
+
+        <div className="grid grid-cols-2 border border-outline-variant p-1 mb-6 bg-surface-container-low">
+          <button
+            type="button"
+            onClick={() => {
+              setMode('login');
+              setError(null);
+            }}
+            className={`py-2 font-label text-label-sm uppercase tracking-wider transition-colors ${
+              mode === 'login'
+                ? 'bg-primary text-on-primary'
+                : 'text-on-surface-variant hover:text-on-surface'
+            }`}
+          >
+            Sign In
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setMode('register');
+              setError(null);
+            }}
+            className={`py-2 font-label text-label-sm uppercase tracking-wider transition-colors ${
+              mode === 'register'
+                ? 'bg-primary text-on-primary'
+                : 'text-on-surface-variant hover:text-on-surface'
+            }`}
+          >
+            Create Account
+          </button>
+        </div>
+
+        {error && (
+          <div
+            role="alert"
+            className="mb-5 p-3 bg-error-container text-on-error-container font-body text-body-sm border border-error/20"
+          >
+            {error}
+          </div>
+        )}
+
+        <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+          {mode === 'register' && (
+            <label className="flex flex-col gap-1.5">
+              <span className="font-label text-label-sm uppercase tracking-wider text-on-surface">
+                Full Name
+              </span>
+              <input
+                type="text"
+                required
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="Claire Dubois"
+                className="w-full bg-surface-container-lowest border border-outline-variant rounded-sm px-4 py-2.5 font-body text-body-md text-on-surface focus:border-primary focus:outline-none"
+              />
+            </label>
+          )}
+
+          <label className="flex flex-col gap-1.5">
+            <span className="font-label text-label-sm uppercase tracking-wider text-on-surface">
+              Email Address
+            </span>
+            <input
+              type="email"
+              required
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="claire@atelier.com"
+              className="w-full bg-surface-container-lowest border border-outline-variant rounded-sm px-4 py-2.5 font-body text-body-md text-on-surface focus:border-primary focus:outline-none"
+            />
+          </label>
+
+          <label className="flex flex-col gap-1.5">
+            <span className="font-label text-label-sm uppercase tracking-wider text-on-surface">
+              Password
+            </span>
+            <input
+              type="password"
+              required
+              minLength={8}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="Minimum 8 characters"
+              className="w-full bg-surface-container-lowest border border-outline-variant rounded-sm px-4 py-2.5 font-body text-body-md text-on-surface focus:border-primary focus:outline-none"
+            />
+          </label>
+
+          <button
+            type="submit"
+            disabled={submitting}
+            className="mt-2 w-full bg-primary text-on-primary py-3.5 rounded-sm font-label text-label-md uppercase tracking-widest hover:bg-primary-container transition-colors disabled:opacity-60"
+          >
+            {submitting
+              ? 'Please Wait...'
+              : mode === 'login'
+                ? 'Sign In'
+                : 'Create Account'}
+          </button>
+        </form>
+      </div>
+    </div>
+  );
+}

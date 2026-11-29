@@ -1,9 +1,9 @@
 import { FormEvent, useMemo, useState } from 'react';
-import { PRODUCTS } from '../data/catalog';
 import { Product } from '../types/store';
 import { ProductCard } from '../components/ProductCard';
 
 interface SearchResultsPageProps {
+  products: Product[];
   wishlistIds: string[];
   onOpenProduct: (productId: string) => void;
   onToggleWishlist: (productId: string) => void;
@@ -11,6 +11,7 @@ interface SearchResultsPageProps {
 }
 
 export function SearchResultsPage({
+  products,
   wishlistIds,
   onOpenProduct,
   onToggleWishlist,
@@ -22,7 +23,7 @@ export function SearchResultsPage({
 
   const matches = useMemo(() => {
     const q = activeQuery.trim().toLowerCase();
-    return PRODUCTS.filter((p) => {
+    return products.filter((p) => {
       if (deptFilter !== 'all' && p.department !== deptFilter) return false;
       if (!q) return true;
       return (
@@ -34,7 +35,7 @@ export function SearchResultsPage({
         p.collectionKicker.toLowerCase().includes(q)
       );
     });
-  }, [activeQuery, deptFilter]);
+  }, [products, activeQuery, deptFilter]);
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();

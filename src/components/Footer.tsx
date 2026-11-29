@@ -74,19 +74,19 @@ export function Footer({
               <li>
                 <button
                   type="button"
-                  onClick={() => onNavigate('cart')}
+                  onClick={() => onNavigate('account')}
                   className="hover:text-on-primary transition-colors text-left"
                 >
-                  Shopping Bag
+                  Account &amp; Order Lookup
                 </button>
               </li>
               <li>
                 <button
                   type="button"
-                  onClick={() => onNavigate('checkout')}
+                  onClick={() => onNavigate('cart')}
                   className="hover:text-on-primary transition-colors text-left"
                 >
-                  Shipping &amp; Returns
+                  Shopping Bag
                 </button>
               </li>
               <li>
@@ -101,10 +101,10 @@ export function Footer({
               <li>
                 <button
                   type="button"
-                  onClick={() => onNavigate('confirmation')}
+                  onClick={() => onNavigate('admin')}
                   className="hover:text-on-primary transition-colors text-left"
                 >
-                  Order Status
+                  Atelier Admin Portal
                 </button>
               </li>
             </ul>

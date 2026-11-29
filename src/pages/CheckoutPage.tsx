@@ -1,23 +1,29 @@
-import { FormEvent, useState } from 'react';
+import { FormEvent, useEffect, useState } from 'react';
+import { useAuth } from '../context/AuthContext';
 import { formatCurrency } from '../data/catalog';
+import { api } from '../lib/api';
 import { CartItem, OrderReceipt, PageRoute, ShippingAddress } from '../types/store';
 import { EditorialImage } from '../components/EditorialImage';
 
 interface CheckoutPageProps {
   items: CartItem[];
   onNavigate: (route: PageRoute) => void;
+  onOpenAuth: () => void;
   onCompleteOrder: (receipt: OrderReceipt) => void;
 }
 
 export function CheckoutPage({
   items,
   onNavigate,
+  onOpenAuth,
   onCompleteOrder,
 }: CheckoutPageProps) {
+  const { user, isAuthenticated, refreshProfile } = useAuth();
+
   const [form, setForm] = useState<ShippingAddress>({
-    email: 'claire.dubois@atelier.com',
-    firstName: 'Claire',
-    lastName: 'Dubois',
+    email: user?.email || 'claire.dubois@atelier.com',
+    firstName: user?.name ? user.name.split(' ')[0] || 'Claire' : 'Claire',
+    lastName: user?.name ? user.name.split(' ').slice(1).join(' ') || 'Dubois' : 'Dubois',
     street: '418 Broome Street, Apt 4B',
     city: 'New York',
     state: 'NY',
@@ -26,27 +32,74 @@ export function CheckoutPage({
   const [cardNumber, setCardNumber] = useState('4242 •••• •••• 4242');
   const [expiry, setExpiry] = useState('09 / 28');
   const [cvc, setCvc] = useState('842');
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (user) {
+      const parts = user.name.trim().split(/\s+/);
+      setForm((prev) => ({
+        ...prev,
+        email: user.email || prev.email,
+        firstName: parts[0] || prev.firstName,
+        lastName: parts.slice(1).join(' ') || prev.lastName,
+      }));
+    }
+  }, [user]);
 
   const subtotal = items.reduce((sum, item) => sum + item.price * item.quantity, 0);
   const shippingFee = subtotal >= 250 || subtotal === 0 ? 0 : 25;
   const total = subtotal + shippingFee;
   const totalCount = items.reduce((sum, item) => sum + item.quantity, 0);
 
-  const handleSubmit = (e: FormEvent) => {
+  const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    if (items.length === 0) return;
+    if (items.length === 0 || submitting) return;
 
-    const receipt: OrderReceipt = {
-      orderNumber: '#SN-2026-8492',
-      dateLabel: 'November 24, 2026',
-      estimatedDelivery: 'November 27 – November 28, 2026',
-      shipping: { ...form },
-      items: items.map((i) => ({ ...i })),
-      subtotal,
-      shippingFee,
-      total,
-    };
-    onCompleteOrder(receipt);
+    setSubmitError(null);
+    setSubmitting(true);
+    try {
+      const { order } = await api.placeOrder({
+        shipping: { ...form },
+        items: items.map((item) => ({
+          productId: item.productId,
+          color: item.color,
+          size: item.size,
+          quantity: item.quantity,
+        })),
+      });
+
+      if (isAuthenticated) {
+        await refreshProfile().catch(() => {});
+      }
+
+      const dateLabel = new Date(order.createdAt).toLocaleDateString('en-US', {
+        month: 'long',
+        day: 'numeric',
+        year: 'numeric',
+      });
+
+      const receipt: OrderReceipt = {
+        id: order.id,
+        orderNumber: order.orderNumber,
+        dateLabel,
+        estimatedDelivery: order.estimatedDelivery,
+        status: order.status,
+        shipping: order.shippingAddress,
+        items: order.items,
+        subtotal: order.subtotal,
+        shippingFee: order.shippingFee,
+        total: order.total,
+        createdAt: order.createdAt,
+      };
+      onCompleteOrder(receipt);
+    } catch (err) {
+      setSubmitError(
+        err instanceof Error ? err.message : 'Unable to process your order.',
+      );
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   if (items.length === 0) {
@@ -85,9 +138,24 @@ export function CheckoutPage({
 
           {/* Contact Information */}
           <section className="flex flex-col gap-4 border-t border-outline-variant pt-6">
-            <h2 className="font-headline text-headline-sm text-on-surface">
-              Contact Information
-            </h2>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="font-headline text-headline-sm text-on-surface">
+                Contact Information
+              </h2>
+              {isAuthenticated && user ? (
+                <span className="font-body text-body-sm text-on-surface-variant">
+                  Signed in as <span className="text-on-surface">{user.email}</span>
+                </span>
+              ) : (
+                <button
+                  type="button"
+                  onClick={onOpenAuth}
+                  className="font-label text-label-sm uppercase tracking-wider text-secondary underline underline-offset-4 hover:text-on-surface"
+                >
+                  Sign in to save order to your account
+                </button>
+              )}
+            </div>
             <label className="flex flex-col gap-1.5">
               <span className="font-label text-label-md text-on-surface uppercase">
                 Email Address
@@ -230,11 +298,23 @@ export function CheckoutPage({
             </div>
           </section>
 
+          {submitError && (
+            <div
+              role="alert"
+              className="p-4 bg-error-container text-on-error-container font-body text-body-sm border border-error/20"
+            >
+              {submitError}
+            </div>
+          )}
+
           <button
             type="submit"
-            className="w-full bg-primary text-on-primary px-7 py-4 rounded-sm font-label text-label-md uppercase tracking-widest hover:bg-primary-container transition-colors duration-150"
+            disabled={submitting}
+            className="w-full bg-primary text-on-primary px-7 py-4 rounded-sm font-label text-label-md uppercase tracking-widest hover:bg-primary-container transition-colors duration-150 disabled:opacity-60"
           >
-            Complete Order — {formatCurrency(total)}
+            {submitting
+              ? 'Confirming Atelier Order...'
+              : `Complete Order — ${formatCurrency(total)}`}
           </button>
         </form>
 

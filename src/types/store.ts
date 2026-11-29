@@ -6,9 +6,25 @@ export type PageRoute =
   | 'search'
   | 'cart'
   | 'checkout'
-  | 'confirmation';
+  | 'confirmation'
+  | 'account'
+  | 'admin';
 
 export type Department = 'men' | 'women';
+
+export type ProductCategory =
+  | 'outerwear'
+  | 'tailoring'
+  | 'knitwear'
+  | 'dresses'
+  | 'accessories';
+
+export type OrderStatus =
+  | 'confirmed'
+  | 'preparing'
+  | 'shipped'
+  | 'delivered'
+  | 'cancelled';
 
 export interface ProductColorOption {
   name: string;
@@ -20,9 +36,10 @@ export interface Product {
   name: string;
   subtitle: string;
   department: Department;
-  category: 'outerwear' | 'tailoring' | 'knitwear' | 'dresses' | 'accessories';
+  category: ProductCategory;
   categoryLabel: string;
   price: number;
+  stock?: number;
   isNewArrival?: boolean;
   isFeatured?: boolean;
   collectionKicker: string;
@@ -57,12 +74,72 @@ export interface ShippingAddress {
 }
 
 export interface OrderReceipt {
+  id?: string;
   orderNumber: string;
   dateLabel: string;
   estimatedDelivery: string;
+  status?: OrderStatus;
   shipping: ShippingAddress;
   items: CartItem[];
   subtotal: number;
   shippingFee: number;
   total: number;
+  createdAt?: string;
+}
+
+export interface UserProfile {
+  id: string;
+  email: string;
+  name: string;
+  role: 'customer' | 'admin';
+  createdAt: string;
+}
+
+export interface AdminCustomerRecord extends UserProfile {
+  orderCount: number;
+  totalSpent: number;
+}
+
+export interface SubscriberRecord {
+  id: string;
+  email: string;
+  createdAt: string;
+}
+
+export interface AdminDashboardSummary {
+  storageMode: 'supabase' | 'local';
+  metrics: {
+    totalRevenue: number;
+    totalOrders: number;
+    totalProducts: number;
+    totalCustomers: number;
+    totalSubscribers: number;
+    lowStockCount: number;
+  };
+  statusCounts: Record<OrderStatus, number>;
+  revenueByDepartment: { men: number; women: number };
+  recentOrders: OrderRecord[];
+  lowStockProducts: Product[];
+}
+
+export interface OrderRecord {
+  id: string;
+  orderNumber: string;
+  userId: string | null;
+  customerEmail: string;
+  customerName: string;
+  shippingAddress: ShippingAddress;
+  items: CartItem[];
+  subtotal: number;
+  shippingFee: number;
+  total: number;
+  status: OrderStatus;
+  estimatedDelivery: string;
+  createdAt: string;
+}
+
+export interface AdminBootstrapStatus {
+  envPasscodeConfigured: boolean;
+  adminClaimed: boolean;
+  storageMode: 'supabase' | 'local';
 }
