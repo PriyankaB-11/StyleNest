@@ -253,8 +253,9 @@ app.post(
         subtotal += product.price * qty;
       }
 
-      const shippingFee = subtotal >= 250 ? 0 : 25;
-      const total = subtotal + shippingFee;
+      const roundedSubtotal = Math.round(subtotal * 100) / 100;
+      const shippingFee = roundedSubtotal >= 250 ? 0 : 25;
+      const total = Math.round((roundedSubtotal + shippingFee) * 100) / 100;
       const randomNum = 1000 + crypto.randomInt(0, 9000);
       const orderNumber = `#SN-2026-${randomNum}`;
 
@@ -268,22 +269,27 @@ app.post(
         postalCode: shippingRaw.postalCode.trim().slice(0, 20),
       };
 
-      const order = await db.createOrder({
-        orderNumber,
-        userId: req.auth?.sub ?? null,
-        customerEmail: shipping.email,
-        customerName: `${shipping.firstName} ${shipping.lastName}`,
-        shippingAddress: shipping,
-        items: verifiedItems,
-        subtotal,
-        shippingFee,
-        total,
-        status: 'confirmed',
-        estimatedDelivery: '3 – 4 Business Days (Express Atelier Courier)',
-      });
+      const order = await db.createOrder(
+        {
+          orderNumber,
+          userId: req.auth?.sub ?? null,
+          customerEmail: shipping.email,
+          customerName: `${shipping.firstName} ${shipping.lastName}`,
+          shippingAddress: shipping,
+          items: verifiedItems,
+          subtotal: roundedSubtotal,
+          shippingFee,
+          total,
+          status: 'confirmed',
+          estimatedDelivery: '3 – 4 Business Days (Express Atelier Courier)',
+        },
+        { email: req.auth?.email, name: req.auth?.name },
+      );
 
       for (const item of verifiedItems) {
-        await db.decrementStock(item.productId, item.quantity);
+        await db.decrementStock(item.productId, item.quantity).catch((stockErr) => {
+          console.warn('Non-fatal stock decrement failure:', stockErr);
+        });
       }
 
       res.status(201).json({ order });
@@ -438,7 +444,7 @@ app.post('/api/auth/login', async (req: Request, res: Response) => {
     const publicUser = toPublicUser(user);
     const token = signAuthToken(publicUser);
     setSessionCookie(req, res, token);
-    const orders = await db.listOrdersForUser(user.id);
+    const orders = await db.listOrdersForUser(user.id, user.email);
     const wishlistIds = await db.getWishlist(user.id);
 
     res.json({ token, user: publicUser, orders, wishlistIds });
@@ -461,7 +467,9 @@ app.get('/api/auth/me', requireAuth, async (req: AuthenticatedRequest, res: Resp
       res.status(401).json({ error: 'Authentication required.' });
       return;
     }
-    const user = await db.findUserById(req.auth.sub);
+    const user =
+      (await db.findUserById(req.auth.sub)) ??
+      (req.auth.email ? await db.findUserByEmail(req.auth.email) : null);
     if (!user) {
       // Env-passcode virtual admin session
       if (req.auth.role === 'admin') {
@@ -473,7 +481,7 @@ app.get('/api/auth/me', requireAuth, async (req: AuthenticatedRequest, res: Resp
             role: 'admin',
             createdAt: new Date().toISOString(),
           },
-          orders: [],
+          orders: await db.listOrdersForUser(req.auth.sub, req.auth.email),
           wishlistIds: [],
         });
         return;
@@ -481,7 +489,7 @@ app.get('/api/auth/me', requireAuth, async (req: AuthenticatedRequest, res: Resp
       res.status(404).json({ error: 'Account not found.' });
       return;
     }
-    const orders = await db.listOrdersForUser(user.id);
+    const orders = await db.listOrdersForUser(user.id, user.email);
     const wishlistIds = await db.getWishlist(user.id);
     res.json({ user: toPublicUser(user), orders, wishlistIds });
   } catch (err) {

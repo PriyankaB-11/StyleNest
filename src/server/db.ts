@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { SEED_ORDERS, SEED_PRODUCTS, SEED_SUBSCRIBERS } from './seed.ts';
@@ -21,8 +22,12 @@ interface LocalStoreData {
   adminClaimed: boolean;
 }
 
-const DATA_DIR = path.resolve(process.cwd(), '.data');
+const DATA_DIR = process.env.VERCEL
+  ? path.join(os.tmpdir(), 'stylenest-data')
+  : path.resolve(process.cwd(), '.data');
 const DATA_FILE = path.join(DATA_DIR, 'stylenest-store.json');
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+let memoryStoreFallback: LocalStoreData | null = null;
 
 function getSupabaseClient(): SupabaseClient | null {
   const url = process.env.SUPABASE_URL?.trim();
@@ -94,6 +99,10 @@ function readLocalStore(): LocalStoreData {
     // fallback to fresh seed
   }
 
+  if (memoryStoreFallback) {
+    return memoryStoreFallback;
+  }
+
   const fresh: LocalStoreData = {
     products: [...SEED_PRODUCTS],
     users: [],
@@ -107,10 +116,18 @@ function readLocalStore(): LocalStoreData {
 }
 
 function writeLocalStore(data: LocalStoreData): void {
-  if (!fs.existsSync(DATA_DIR)) {
-    fs.mkdirSync(DATA_DIR, { recursive: true });
+  memoryStoreFallback = data;
+  try {
+    if (!fs.existsSync(DATA_DIR)) {
+      fs.mkdirSync(DATA_DIR, { recursive: true });
+    }
+    fs.writeFileSync(DATA_FILE, JSON.stringify(data, null, 2), 'utf8');
+  } catch (err) {
+    console.warn(
+      'Local store file write skipped (using in-memory copy):',
+      err instanceof Error ? err.message : String(err),
+    );
   }
-  fs.writeFileSync(DATA_FILE, JSON.stringify(data, null, 2), 'utf8');
 }
 
 function mapSupabaseProduct(row: Record<string, unknown>): ServerProduct {
@@ -363,6 +380,16 @@ export class StoreDatabase {
     const product = await this.getProductById(productId);
     if (!product) return;
     const nextStock = Math.max(0, product.stock - quantity);
+    if ((await this.ensureSupabaseReady()) && this.supabase) {
+      const { error } = await this.supabase
+        .from('products')
+        .update({ stock: nextStock, updated_at: new Date().toISOString() })
+        .eq('id', productId);
+      if (error) {
+        console.warn('Supabase decrementStock warning:', error.message);
+      }
+      return;
+    }
     await this.updateProduct(productId, { stock: nextStock });
   }
 
@@ -457,12 +484,18 @@ export class StoreDatabase {
   }): Promise<ServerUser> {
     const normalizedEmail = input.email.trim().toLowerCase();
     if ((await this.ensureSupabaseReady()) && this.supabase) {
-      const existing = await this.findUserByEmail(normalizedEmail);
-      if (existing) return existing;
+      const { data: byEmail } = await this.supabase
+        .from('users')
+        .select('*')
+        .eq('email', normalizedEmail)
+        .maybeSingle();
+      if (byEmail) {
+        return mapSupabaseUser(byEmail as Record<string, unknown>);
+      }
       const { data, error } = await this.supabase
         .from('users')
         .insert({
-          id: input.id,
+          ...(UUID_RE.test(input.id) ? { id: input.id } : {}),
           email: normalizedEmail,
           name: input.name.trim(),
           role: input.role,
@@ -473,6 +506,17 @@ export class StoreDatabase {
       if (!error && data) {
         return mapSupabaseUser(data as Record<string, unknown>);
       }
+      if (error) {
+        console.warn('Supabase upsertMirroredUser warning:', error.message);
+      }
+      return {
+        id: input.id,
+        email: normalizedEmail,
+        name: input.name.trim(),
+        role: input.role,
+        passwordHash: input.passwordHash,
+        createdAt: input.createdAt || new Date().toISOString(),
+      };
     }
 
     const store = readLocalStore();
@@ -526,16 +570,18 @@ export class StoreDatabase {
 
   async findUserById(id: string): Promise<ServerUser | null> {
     if ((await this.ensureSupabaseReady()) && this.supabase) {
-      const { data, error } = await this.supabase
-        .from('users')
-        .select('*')
-        .eq('id', id)
-        .maybeSingle();
-      if (error) {
-        console.error('Supabase findUserById failed:', error.message);
-        throw new Error('Unable to load account.');
+      if (UUID_RE.test(id)) {
+        const { data, error } = await this.supabase
+          .from('users')
+          .select('*')
+          .eq('id', id)
+          .maybeSingle();
+        if (error) {
+          console.error('Supabase findUserById failed:', error.message);
+          throw new Error('Unable to load account.');
+        }
+        if (data) return mapSupabaseUser(data as Record<string, unknown>);
       }
-      if (data) return mapSupabaseUser(data as Record<string, unknown>);
     } else {
       const store = readLocalStore();
       const localMatch = store.users.find((u) => u.id === id);
@@ -605,7 +651,7 @@ export class StoreDatabase {
         role: input.role,
         password_hash: input.passwordHash,
       };
-      if (authUserId) {
+      if (authUserId && UUID_RE.test(authUserId)) {
         payload.id = authUserId;
       }
       const { data, error } = await this.supabase
@@ -614,7 +660,15 @@ export class StoreDatabase {
         .select('*')
         .single();
       if (error) {
-        console.error('Supabase createUser failed:', error.message);
+        console.error('Supabase createUser warning:', error.message);
+        const { data: existingRow } = await this.supabase
+          .from('users')
+          .select('*')
+          .eq('email', normalizedEmail)
+          .maybeSingle();
+        if (existingRow) {
+          return mapSupabaseUser(existingRow as Record<string, unknown>);
+        }
         if (authUserId) {
           return {
             id: authUserId,
@@ -801,13 +855,20 @@ export class StoreDatabase {
     );
   }
 
-  async listOrdersForUser(userId: string): Promise<ServerOrder[]> {
+  async listOrdersForUser(userId: string, email?: string): Promise<ServerOrder[]> {
+    const cleanEmail = email?.trim().toLowerCase();
     if ((await this.ensureSupabaseReady()) && this.supabase) {
-      const { data, error } = await this.supabase
-        .from('orders')
-        .select('*')
-        .eq('user_id', userId)
-        .order('created_at', { ascending: false });
+      let query = this.supabase.from('orders').select('*');
+      if (UUID_RE.test(userId) && cleanEmail) {
+        query = query.or(`user_id.eq.${userId},customer_email.eq.${cleanEmail}`);
+      } else if (UUID_RE.test(userId)) {
+        query = query.eq('user_id', userId);
+      } else if (cleanEmail) {
+        query = query.eq('customer_email', cleanEmail);
+      } else {
+        return [];
+      }
+      const { data, error } = await query.order('created_at', { ascending: false });
       if (error) {
         console.error('Supabase listOrdersForUser failed:', error.message);
         throw new Error('Unable to load user orders.');
@@ -815,7 +876,11 @@ export class StoreDatabase {
       return (data || []).map((r) => mapSupabaseOrder(r as Record<string, unknown>));
     }
     return readLocalStore()
-      .orders.filter((o) => o.userId === userId)
+      .orders.filter(
+        (o) =>
+          o.userId === userId ||
+          (cleanEmail ? o.customerEmail.toLowerCase() === cleanEmail : false),
+      )
       .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
   }
 
@@ -845,31 +910,112 @@ export class StoreDatabase {
     );
   }
 
-  async createOrder(order: Omit<ServerOrder, 'id' | 'createdAt'>): Promise<ServerOrder> {
-    if ((await this.ensureSupabaseReady()) && this.supabase) {
-      const { data, error } = await this.supabase
-        .from('orders')
+  private async resolveOrderUserId(
+    userId: string | null,
+    email: string,
+    name: string,
+  ): Promise<string | null> {
+    if (!this.supabase) return userId;
+    const normalizedEmail = email.trim().toLowerCase();
+
+    if (userId && UUID_RE.test(userId)) {
+      const { data: matchById } = await this.supabase
+        .from('users')
+        .select('id')
+        .eq('id', userId)
+        .maybeSingle();
+      if (matchById?.id) {
+        return String(matchById.id);
+      }
+    }
+
+    const { data: matchByEmail } = await this.supabase
+      .from('users')
+      .select('id')
+      .eq('email', normalizedEmail)
+      .maybeSingle();
+    if (matchByEmail?.id) {
+      return String(matchByEmail.id);
+    }
+
+    if (userId && UUID_RE.test(userId)) {
+      const { data: inserted, error: insertErr } = await this.supabase
+        .from('users')
         .insert({
-          order_number: order.orderNumber,
-          user_id: order.userId,
-          customer_email: order.customerEmail,
-          customer_name: order.customerName,
-          shipping_address: order.shippingAddress,
-          items: order.items,
-          subtotal: order.subtotal,
-          shipping_fee: order.shippingFee,
-          total: order.total,
-          status: order.status,
-          estimated_delivery: order.estimatedDelivery,
+          id: userId,
+          email: normalizedEmail,
+          name: name.trim() || 'StyleNest Client',
+          role: 'customer',
+          password_hash: 'supabase-auth-managed',
         })
-        .select('*')
-        .single();
-      if (error) {
-        console.error('Supabase createOrder failed:', error.message);
+        .select('id')
+        .maybeSingle();
+      if (!insertErr && inserted?.id) {
+        return String(inserted.id);
+      }
+    }
+
+    return null;
+  }
+
+  async createOrder(
+    order: Omit<ServerOrder, 'id' | 'createdAt'>,
+    accountContext?: { email?: string; name?: string },
+  ): Promise<ServerOrder> {
+    if ((await this.ensureSupabaseReady()) && this.supabase) {
+      const accountEmail = accountContext?.email || order.customerEmail;
+      const accountName = accountContext?.name || order.customerName;
+      let resolvedUserId = await this.resolveOrderUserId(
+        order.userId,
+        accountEmail,
+        accountName,
+      );
+      let candidateOrderNumber = order.orderNumber;
+
+      for (let attempt = 0; attempt < 3; attempt++) {
+        const { data, error } = await this.supabase
+          .from('orders')
+          .insert({
+            order_number: candidateOrderNumber,
+            user_id: resolvedUserId,
+            customer_email: order.customerEmail,
+            customer_name: order.customerName,
+            shipping_address: order.shippingAddress,
+            items: order.items,
+            subtotal: order.subtotal,
+            shipping_fee: order.shippingFee,
+            total: order.total,
+            status: order.status,
+            estimated_delivery: order.estimatedDelivery,
+          })
+          .select('*')
+          .single();
+
+        if (!error && data) {
+          return mapSupabaseOrder(data as Record<string, unknown>);
+        }
+
+        const msg = error?.message?.toLowerCase() || '';
+        const code = (error as { code?: string } | null)?.code;
+
+        if ((code === '23503' || msg.includes('foreign key')) && resolvedUserId !== null) {
+          console.warn('Order user_id FK fallback to null:', error?.message);
+          resolvedUserId = null;
+          continue;
+        }
+
+        if (code === '23505' || msg.includes('duplicate key') || msg.includes('order_number')) {
+          candidateOrderNumber = `#SN-2026-${100000 + crypto.randomInt(0, 900000)}`;
+          continue;
+        }
+
+        console.error('Supabase createOrder failed:', error?.message);
         throw new Error('Unable to place order.');
       }
-      return mapSupabaseOrder(data as Record<string, unknown>);
+
+      throw new Error('Unable to place order.');
     }
+
     const store = readLocalStore();
     const created: ServerOrder = {
       ...order,
@@ -905,6 +1051,7 @@ export class StoreDatabase {
 
   async getWishlist(userId: string): Promise<string[]> {
     if ((await this.ensureSupabaseReady()) && this.supabase) {
+      if (!UUID_RE.test(userId)) return [];
       const { data, error } = await this.supabase
         .from('wishlists')
         .select('product_ids')
@@ -924,6 +1071,7 @@ export class StoreDatabase {
 
   async setWishlist(userId: string, productIds: string[]): Promise<string[]> {
     if ((await this.ensureSupabaseReady()) && this.supabase) {
+      if (!UUID_RE.test(userId)) return productIds;
       const { error } = await this.supabase
         .from('wishlists')
         .upsert({
@@ -932,8 +1080,8 @@ export class StoreDatabase {
           updated_at: new Date().toISOString(),
         });
       if (error) {
-        console.error('Supabase setWishlist failed:', error.message);
-        throw new Error('Unable to save wishlist.');
+        console.warn('Supabase setWishlist warning:', error.message);
+        return productIds;
       }
       return productIds;
     }

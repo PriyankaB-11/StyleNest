@@ -8,7 +8,17 @@ const SESSION_MAX_AGE_SECONDS = 60 * 60 * 24 * 7;
 
 function getSigningSecret(): string {
   const configured = process.env.SESSION_SECRET?.trim();
-  return configured && configured.length >= 16 ? configured : EPHEMERAL_SECRET;
+  if (configured && configured.length >= 16) {
+    return configured;
+  }
+  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
+  if (serviceKey && serviceKey.length >= 16) {
+    return crypto
+      .createHmac('sha256', 'stylenest-session-signing-key-v1')
+      .update(serviceKey)
+      .digest('hex');
+  }
+  return EPHEMERAL_SECRET;
 }
 
 export function hashPassword(password: string): string {
