@@ -52,21 +52,31 @@ export function ProductDetailsPage({
           aria-label="Breadcrumb"
           className="flex flex-wrap items-center gap-x-2 gap-y-1 font-label text-label-sm uppercase tracking-wider text-on-surface-variant"
         >
-          <button
-            type="button"
-            onClick={() => onNavigate('home')}
+          <a
+            href="#home"
+            onClick={(e) => {
+              if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
+                e.preventDefault();
+                onNavigate('home');
+              }
+            }}
             className="hover:text-on-surface"
           >
             Home
-          </button>
+          </a>
           <span aria-hidden="true">/</span>
-          <button
-            type="button"
-            onClick={() => onNavigate(product.department)}
+          <a
+            href={`#${product.department}`}
+            onClick={(e) => {
+              if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
+                e.preventDefault();
+                onNavigate(product.department);
+              }
+            }}
             className="hover:text-on-surface"
           >
             {product.department === 'women' ? "Women's Collection" : "Men's Collection"}
-          </button>
+          </a>
           <span aria-hidden="true">/</span>
           <span className="text-on-surface truncate max-w-[200px] sm:max-w-none">{product.name}</span>
         </nav>

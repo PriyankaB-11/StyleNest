@@ -1,4 +1,4 @@
-import { FormEvent, useState } from 'react';
+import { FormEvent, type MouseEvent, useState } from 'react';
 import { EDITORIAL_IMAGES, TRENDING_EDITS } from '../data/catalog';
 import { api } from '../lib/api';
 import { PageRoute, Product } from '../types/store';
@@ -14,6 +14,14 @@ interface HomePageProps {
   onAddToBag: (product: Product) => void;
 }
 
+function handleAnchorClick(e: MouseEvent<HTMLAnchorElement>, action: () => void) {
+  if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) {
+    return;
+  }
+  e.preventDefault();
+  action();
+}
+
 export function HomePage({
   products,
   wishlistIds,
@@ -27,7 +35,7 @@ export function HomePage({
   const [subscribing, setSubscribing] = useState(false);
   const [subscribeError, setSubscribeError] = useState<string | null>(null);
 
-  const newArrivals = products.filter((p) => p.isNewArrival).slice(0, 10);
+  const newArrivals = products.filter((p) => p.isNewArrival).slice(0, 8);
 
   const handleSubscribe = async (e: FormEvent) => {
     e.preventDefault();
@@ -57,6 +65,8 @@ export function HomePage({
             src={EDITORIAL_IMAGES.hero}
             alt="StyleNest Autumn Winter tailored wool outerwear editorial"
             fallbackLabel="StyleNest Atelier"
+            loading="eager"
+            fetchPriority="high"
             className="absolute inset-0 w-full h-full object-cover object-center"
           />
           <div className="absolute inset-0 bg-primary/70 md:bg-gradient-to-r md:from-primary/85 md:via-primary/65 md:to-primary/25" />
@@ -73,20 +83,20 @@ export function HomePage({
                 Architectural silhouettes crafted in double-faced cashmere, Italian virgin wool, and fluid mulberry silk.
               </p>
               <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-3 sm:gap-4">
-                <button
-                  type="button"
-                  onClick={() => onNavigate('men')}
-                  className="inline-flex items-center justify-center bg-surface text-on-surface px-4 sm:px-7 py-3.5 rounded-sm font-label text-label-md uppercase tracking-widest hover:bg-surface-variant transition-colors duration-150 whitespace-nowrap"
+                <a
+                  href="#men"
+                  onClick={(e) => handleAnchorClick(e, () => onNavigate('men'))}
+                  className="inline-flex items-center justify-center min-h-[44px] bg-surface text-on-surface px-4 sm:px-7 py-3.5 rounded-sm font-label text-label-md uppercase tracking-widest hover:bg-surface-variant transition-colors duration-150 whitespace-nowrap"
                 >
                   Shop Men
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onNavigate('women')}
-                  className="inline-flex items-center justify-center bg-primary/60 text-on-primary border border-on-primary px-4 sm:px-7 py-3.5 rounded-sm font-label text-label-md uppercase tracking-widest hover:bg-primary/80 transition-colors duration-150 whitespace-nowrap"
+                </a>
+                <a
+                  href="#women"
+                  onClick={(e) => handleAnchorClick(e, () => onNavigate('women'))}
+                  className="inline-flex items-center justify-center min-h-[44px] bg-primary/60 text-on-primary border border-on-primary px-4 sm:px-7 py-3.5 rounded-sm font-label text-label-md uppercase tracking-widest hover:bg-primary/80 transition-colors duration-150 whitespace-nowrap"
                 >
                   Shop Women
-                </button>
+                </a>
               </div>
             </div>
           </div>
@@ -104,21 +114,21 @@ export function HomePage({
               Trending Collections
             </h2>
           </div>
-          <button
-            type="button"
-            onClick={() => onNavigate('women')}
-            className="font-label text-label-md uppercase tracking-wider text-on-surface underline underline-offset-4 hover:text-secondary transition-colors duration-150 self-start sm:self-auto"
+          <a
+            href="#women"
+            onClick={(e) => handleAnchorClick(e, () => onNavigate('women'))}
+            className="font-label text-label-md uppercase tracking-wider text-on-surface underline underline-offset-4 hover:text-secondary transition-colors duration-150 self-start sm:self-auto py-1"
           >
             Explore All Edits
-          </button>
+          </a>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-8 items-stretch">
           {TRENDING_EDITS.map((edit) => (
-            <button
+            <a
               key={edit.id}
-              type="button"
-              onClick={() => onNavigate(edit.targetRoute)}
+              href={`#${edit.targetRoute}`}
+              onClick={(e) => handleAnchorClick(e, () => onNavigate(edit.targetRoute))}
               className="group flex flex-col bg-surface h-full text-left"
             >
               <div className="relative aspect-[4/5] md:aspect-[3/4] w-full overflow-hidden bg-surface-container-low mb-4">
@@ -140,12 +150,12 @@ export function HomePage({
               <p className="font-body text-body-md text-on-surface-variant mt-1">
                 {edit.description}
               </p>
-            </button>
+            </a>
           ))}
         </div>
       </section>
 
-      {/* New Arrivals Product Grid */}
+      {/* New Arrivals Product Grid (8 items for symmetrical 4-col desktop & 2-col mobile rows) */}
       <section id="new-arrivals" className="bg-surface-container-low py-12 md:py-20">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-10">
@@ -158,23 +168,23 @@ export function HomePage({
               </h2>
             </div>
             <div className="flex items-center gap-3">
-              <button
-                type="button"
-                onClick={() => onNavigate('women')}
-                className="font-label text-label-md uppercase tracking-wider text-on-surface underline underline-offset-4 hover:text-secondary"
+              <a
+                href="#women"
+                onClick={(e) => handleAnchorClick(e, () => onNavigate('women'))}
+                className="font-label text-label-md uppercase tracking-wider text-on-surface underline underline-offset-4 hover:text-secondary py-1"
               >
                 Shop Women
-              </button>
+              </a>
               <span className="text-outline-variant" aria-hidden="true">
                 /
               </span>
-              <button
-                type="button"
-                onClick={() => onNavigate('men')}
-                className="font-label text-label-md uppercase tracking-wider text-on-surface underline underline-offset-4 hover:text-secondary"
+              <a
+                href="#men"
+                onClick={(e) => handleAnchorClick(e, () => onNavigate('men'))}
+                className="font-label text-label-md uppercase tracking-wider text-on-surface underline underline-offset-4 hover:text-secondary py-1"
               >
                 Shop Men
-              </button>
+              </a>
             </div>
           </div>
 
@@ -216,13 +226,13 @@ export function HomePage({
               Unlined outerwear and fine-gauge knits crafted from traceable Mongolian cashmere, finished by hand in Milan.
             </p>
             <div>
-              <button
-                type="button"
-                onClick={() => onNavigate('women')}
-                className="inline-flex items-center justify-center bg-primary text-on-primary px-7 py-3.5 rounded-sm font-label text-label-md uppercase tracking-widest hover:bg-primary-container transition-colors duration-150 whitespace-nowrap"
+              <a
+                href="#women"
+                onClick={(e) => handleAnchorClick(e, () => onNavigate('women'))}
+                className="inline-flex items-center justify-center min-h-[44px] bg-primary text-on-primary px-7 py-3.5 rounded-sm font-label text-label-md uppercase tracking-widest hover:bg-primary-container transition-colors duration-150 whitespace-nowrap"
               >
                 Discover Capsule
-              </button>
+              </a>
             </div>
           </div>
         </div>
@@ -231,9 +241,9 @@ export function HomePage({
       {/* Featured Collections (Dual Split) */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-16 md:pb-24">
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6 md:gap-8">
-          <button
-            type="button"
-            onClick={() => onNavigate('men')}
+          <a
+            href="#men"
+            onClick={(e) => handleAnchorClick(e, () => onNavigate('men'))}
             className="group relative aspect-[4/3] overflow-hidden bg-surface-container-low flex items-end p-5 sm:p-8 text-left"
           >
             <EditorialImage
@@ -254,11 +264,11 @@ export function HomePage({
                 Shop Collection
               </span>
             </div>
-          </button>
+          </a>
 
-          <button
-            type="button"
-            onClick={() => onNavigate('women')}
+          <a
+            href="#women"
+            onClick={(e) => handleAnchorClick(e, () => onNavigate('women'))}
             className="group relative aspect-[4/3] overflow-hidden bg-surface-container-low flex items-end p-5 sm:p-8 text-left"
           >
             <EditorialImage
@@ -279,7 +289,7 @@ export function HomePage({
                 Shop Collection
               </span>
             </div>
-          </button>
+          </a>
         </div>
       </section>
 
@@ -299,23 +309,27 @@ export function HomePage({
             onSubmit={handleSubscribe}
             className="flex flex-col sm:flex-row gap-3 max-w-md mx-auto"
           >
+            <label htmlFor="newsletter-email" className="sr-only">
+              Email address
+            </label>
             <input
+              id="newsletter-email"
               type="email"
               required
+              autoComplete="email"
               value={email}
               onChange={(e) => {
                 setEmail(e.target.value);
                 if (subscribed) setSubscribed(false);
                 if (subscribeError) setSubscribeError(null);
               }}
-              aria-label="Email address"
               placeholder="Enter your email address"
               className="flex-1 bg-surface-container-lowest border border-outline-variant rounded-sm px-4 py-3 font-body text-body-md text-on-surface placeholder:text-outline focus:border-primary focus:outline-none"
             />
             <button
               type="submit"
               disabled={subscribing}
-              className="bg-primary text-on-primary px-7 py-3 rounded-sm font-label text-label-md uppercase tracking-widest hover:bg-primary-container transition-colors duration-150 whitespace-nowrap disabled:opacity-60"
+              className="min-h-[44px] bg-primary text-on-primary px-7 py-3 rounded-sm font-label text-label-md uppercase tracking-widest hover:bg-primary-container transition-colors duration-150 whitespace-nowrap disabled:opacity-60"
             >
               {subscribing ? 'Joining...' : subscribed ? 'Subscribed' : 'Subscribe'}
             </button>

@@ -1,0 +1,646 @@
+
+STYLENEST
+COMPREHENSIVE END-TO-END SOFTWARE TESTING AND QUALITY ASSURANCE REPORT
+Author: Senior QA & E-Commerce Audit Team
+Date: November 30, 2026
+Application Under Test: https://style-nest-beta.vercel.app/
+Platform Stack: React + Vite | Node.js / Express | Vercel | Supabase
+Assessment Type: Non-Destructive End-to-End (E2E) Quality Audit
+
+ Table of Contents
+2. Executive Summary	4
+Summary Dashboard	4
+3. Project Overview	5
+4. Testing Objectives	6
+5. Application Architecture and Technology Context	6
+6. Testing Scope	6
+7. Testing Environment	7
+8. Website Page and Feature Inventory	7
+9. Functional Testing Results	8
+A. Navigation Testing	8
+B. Product Discovery, Filtering, Sorting & Search	9
+C. Shopping Cart Testing	9
+10. End-to-End Test Scenarios	10
+11. UI/UX Testing Results	10
+12. Responsive Testing Results	11
+13. Backend and API Testing Results	11
+14. Authentication Testing Results	12
+15. Security Testing Results	13
+16. Accessibility Testing Results	13
+17. Performance Testing Results	13
+18. Detailed Bug and Defect Register	14
+BUG-001: Authentication Session Lost on Browser Page Refresh	14
+BUG-002: Hardcoded Personal Administrator Email Exposed on #admin	15
+BUG-003: Direct URL Path Access Returns Vercel 404 Error	17
+BUG-004: Footer Privacy Policy and Terms of Service Links Redirect to Homepage	18
+BUG-005: Shopping Bag Pre-Seeded with 2 Items in Fresh Unauthenticated Session	19
+BUG-006: Tablet 768×1024 Header Clips BAG (2) at Right Edge	20
+BUG-007: Excessive Initial Page Payload (12.2 MB) from Unoptimized JPEGs	21
+BUG-008: Order Tracking (Check Order Status) Fails to Return Status for Valid Order	22
+BUG-009: New Arrivals 4-Column Grid Leaves 2 Orphan Empty Slots on Row 3	23
+BUG-010: Non-Semantic <button> Elements Used for All Navigation and Product Links	25
+BUG-011: Missing Security Headers and X-Powered-By: Express Exposure	26
+BUG-012: Missing /favicon.ico Triggers 404 Console Error on Every Load	27
+BUG-013: Auth Modal Lacks Password Visibility Toggle, Autocomplete, and Email Format Message	28
+BUG-014: Search Pre-Fills "Cashmere" and Mobile Menu Stays Open Across Hash Navigation	29
+19. Screenshot Evidence	31
+20. Root Cause Analysis	36
+21. Recommended Technical Fixes	37
+22. Regression Testing Recommendations	37
+23. Test Execution Summary	38
+24. Risk Assessment	39
+25. Final Quality Assessment	39
+26. Conclusion	39
+27. Appendix – Test Cases and Evidence	40
+
+ 2. Executive Summary
+This report documents the comprehensive end-to-end (E2E) quality assurance audit of StyleNest (https://style-nest-beta.vercel.app/), a contemporary luxury fashion e-commerce web application built with React, Vite, Node.js/Express, Vercel, and Supabase. Testing was conducted on November 30, 2026, from a real customer's perspective across desktop, tablet, and mobile viewports, covering functional workflows, API/backend persistence, authentication, checkout, UI/UX, responsive layout, security, accessibility, and observable performance.
+Out of 48 defined test cases, 29 passed (60.4%), 14 failed (29.2%), 1 was blocked (2.1%) due to demo-only payment simulation without a live payment gateway, and 4 were not implemented (8.3%) (Price Range Filter, Dedicated About Page, Dedicated Contact Form Page, and Guest Checkout). Testing confirmed 14 reproducible defects: 2 Critical, 4 High, 5 Medium, and 3 Low, alongside 5 enhancement recommendations.
+While StyleNest delivers an aesthetically refined editorial storefront with working Supabase product catalog retrieval (20 items via /api/products), smooth cart subtotal math, and functional demo order placement (#SN-2026-5917 persisted to Supabase), two Critical issues block production readiness: (1) authentication sessions do not persist across browser page refreshes, logging users out immediately on reload, and (2) a personal administrator email address is hardcoded and pre-populated in the public #admin Admin Sign In form.
+Summary Dashboard
+Metric	Count	Percentage / Notes
+Total Test Cases Defined	48	100.0%
+Passed Test Cases	29	60.4%
+Failed Test Cases	14	29.2% (Mapped to BUG-001 through BUG-014)
+Blocked Test Cases	1	2.1% (Live payment gateway settlement not integrated)
+Not Tested / Not Implemented	4	8.3% (Price filter, About page, Contact form, Guest checkout)
+Total Confirmed Bugs	14	100.0% of confirmed defects
+Critical Severity Bugs (P0)	2	BUG-001, BUG-002
+High Severity Bugs (P1)	4	BUG-003, BUG-004, BUG-005, BUG-006
+Medium Severity Bugs (P2)	5	BUG-007, BUG-008, BUG-009, BUG-010, BUG-011
+Low Severity Bugs (P3)	3	BUG-012, BUG-013, BUG-014
+Enhancement Recommendations (INFO)	5	Custom 404, Price filter, About/Contact, Guest checkout, WebP CDN
+
+ 
+Figure 1: StyleNest E2E Test Execution Summary across 48 defined test cases.
+ 
+Figure 2: Distribution of 14 confirmed defects by severity classification.
+3. Project Overview
+StyleNest is positioned as a contemporary luxury fashion storefront offering menswear and womenswear across four primary departments/categories: Outerwear, Tailoring, Knitwear, and Footwear & Leather Goods (including Dresses & Silk for womenswear). The live catalog serves 20 curated pieces priced between $260.00 (Fine Merino Crewneck) and $820.00 (Gabardine Atelier Trench).
+4. Testing Objectives
+The audit was designed to achieve six primary objectives:
+•	Validate every accessible page, route, modal, and interactive control without assuming unverified feature availability.
+•	Execute realistic E2E customer journeys from product discovery through authenticated demo checkout and order confirmation.
+•	Verify whether backend APIs and Supabase persistence operate reliably across browser refreshes and sessions.
+•	Assess visual polish, layout alignment, and responsive behavior across 8 desktop, tablet, and mobile viewports.
+•	Conduct safe, non-destructive security, accessibility, and observable performance checks.
+•	Document every reproducible defect with evidence, root cause analysis, and actionable code-level remediation.
+5. Application Architecture and Technology Context
+Based on live HTTP headers, /api/health diagnostics, and browser network inspection, StyleNest operates on the following stack:
+Layer	Observed Technology / Configuration	Verification Evidence
+Frontend	React + Vite SPA with hash routing (#home, #men, #cart, etc.)	Served HTML & /assets/index-CCmgB2N4.js, /assets/index-CP2EXVL9.css
+Backend / API	Node.js / Express (X-Powered-By: Express)	/api/health, /api/products, /api/auth/*, /api/orders
+Hosting / CDN	Vercel (Server: Vercel, HSTS enabled)	https://style-nest-beta.vercel.app/
+Database & Auth	Supabase ({"ok":true,"storage":"supabase","supabaseAuth":true})	/api/health response & persisted orders #SN-2026-5917, #SN-2026-4744
+
+6. Testing Scope
+In Scope: Complete website exploration, navigation and routing, product catalog/search/filtering/sorting, shopping bag CRUD and calculations, authentication (registration, login, logout, session persistence), demo checkout and order confirmation, UI/UX inspection, 8-viewport responsive testing, API/backend verification, non-destructive security checks, accessibility audit, and observable browser performance timing.
+Out of Scope: Source-code modification, database mutation beyond dedicated QA test account/orders, destructive penetration testing, denial-of-service load testing, and real-money payment processing.
+7. Testing Environment
+Parameter	Details
+Target URL	https://style-nest-beta.vercel.app/
+Test Execution Date	November 30, 2026
+Browser & Engine	Headless Chromium 156.0.8078.73 via Selenium WebDriver 4.8.3
+API Client	curl & Python requests 2.32.5
+Viewports Tested	Desktop (1920×1080, 1440×900, 1366×768), Tablet (1024×768, 768×1024), Mobile (430×932, 390×844, 360×800)
+Test Account	Dedicated QA account (qa.stylenest.20261130@gmail.com)
+
+8. Website Page and Feature Inventory
+Feature / Page	Route / Trigger	Status	Notes
+Homepage	#home / /	Implemented	Hero, Trending Collections, New Arrivals (10), Cashmere Edit, Newsletter
+Men's Collection	#men	Implemented	9 items, category pills, sort dropdown
+Women's Collection	#women	Implemented	11 items, category pills, sort dropdown
+Product Detail Page (PDP)	#product/<id>	Implemented	Gallery, color swatches, size selector (with OOS), qty, Add to Bag, Wishlist
+Search Interface	#search	Implemented	Pre-filled "Cashmere" default, ALL/WOMEN/MEN filter pills
+Shopping Bag (Cart)	#cart	Implemented	Pre-seeded with 2 items in fresh session; qty +/-, remove, subtotal
+Wishlist Drawer	Header Heart button	Implemented	Slide-over drawer; persists item count in session
+Sign In / Registration Modal	Header SIGN IN button	Implemented	Sign In & Create Account tabs; no password visibility toggle
+Checkout (2-Step)	#checkout	Implemented	Step 1 Auth gate, Step 2 Shipping & Demo Payment (4242 •••• •••• 4242)
+Order Confirmation	#confirmation	Implemented	Generates #SN-2026-XXXX reference; clears bag
+Account & Order Lookup	#account	Implemented	Order history (when logged in) + Order Tracking form
+Size & Fit Guide Modal	Footer / PDP link	Implemented	Chest/Waist/Hip/Italian sizing table (XS–XL)
+Admin Sign In	#admin	Implemented	Pre-fills personal admin email; protected API (401 unauth)
+Privacy Policy & Terms	Footer buttons	Broken / Stub	Clicking redirects to #home with no legal text
+Price Range Filter	—	Not Implemented	Absent from catalog and search views
+About & Contact Pages	—	Not Implemented	No dedicated pages; only footer email/address
+Guest Checkout	—	Not Implemented	Registration/login strictly required
+
+9. Functional Testing Results
+A. Navigation Testing
+Hash-based client routing (#home, #men, #women, #search, #cart, #account, #admin, #product/<id>) works consistently when triggered from UI buttons, and browser Back/Forward/Refresh preserve hash routes. However, all 73 interactive elements on the homepage are <button> elements (0 <a> tags) (BUG-010), direct URL paths such as /men, /about, or /nonexistent-404 return Vercel's default 404 page (BUG-003), and footer Privacy Policy / Terms of Service buttons silently route back to #home (BUG-004).
+B. Product Discovery, Filtering, Sorting & Search
+All 20 products load cleanly from /api/products with accurate names, prices, descriptions, compositions, and origins. On #men, category filters (OUTERWEAR: 3, TAILORING: 3, KNITWEAR: 2, FOOTWEAR & LEATHER: 1, ALL PIECES: 9) and sorting (Featured, Price: Low to High → Fine Merino Crewneck $260, Price: High to Low → Gabardine Atelier Trench $820, Newest Arrivals) function properly. On #product/ivory-bias-silk-dress, out-of-stock size XL is properly disabled (disabled=True, cursor-not-allowed), and wishlist heart toggles update the header badge (Saved wishlist (1 items)). On #search, valid queries ("Silk" → 6 results), empty queries ("" → 20 results), and zero-match queries ("xyznonexistent999" → 0 results with No Pieces Found card) work, though #search pre-populates "Cashmere" by default (BUG-014). No price range filter is implemented.
+C. Shopping Cart Testing
+In a brand-new unauthenticated browser session, the bag is unexpectedly pre-populated with 2 items (Cashmere Belted Coat $680.00 + Sand Tailored Blazer $495.00 = $1,175.00, BAG (2)) (BUG-005). Quantity controls (Increase / Decrease aria-labeled buttons) accurately update counts and subtotals ($1,175.00 → $1,855.00 → $1,175.00), adding a third item (Ivory Bias Silk Dress $390.00) updates to BAG (3) / $1,565.00, cart state survives page refresh, and removing all items renders the Your Shopping Bag is Empty state (BAG (0)).
+10. End-to-End Test Scenarios
+Scenario ID	Workflow Description	Outcome	Notes / Evidence
+E2E-01	Homepage → Men's Collection → Filter (OUTERWEAR) → Sort (Price: High to Low)	Passed	Correctly displays Gabardine Atelier Trench ($820.00) first
+E2E-02	Product Card → PDP → Out-of-stock check → Wishlist toggle → Add to Bag	Passed	XL disabled on Ivory Bias Silk Dress; bag updates 2 → 3
+E2E-03	Bag → Quantity +/- → Remove All → Empty Bag State	Passed	Math accurate ($1,175 → $1,855 → $1,175 → $0)
+E2E-04	Register Test Account → Sign In → Page Refresh → Checkout	Failed	Session lost on refresh (BUG-001); user forced back to Step 1
+E2E-05	Authenticated Checkout → Demo Payment → Order Confirmation (#SN-2026-5917)	Passed	Order persisted in Supabase; visible in #account Order History
+E2E-06	Order Confirmation → Account Order Tracking (#SN-2026-5917)	Failed	TRACK ORDER form yields no status output (BUG-008)
+
+11. UI/UX Testing Results
+StyleNest's visual design uses a cohesive warm-ivory (#FAF8F5) and charcoal (#1B1C1A) editorial palette with Crimson Pro serif headings and Commissioner sans-serif body text. All 17 homepage images loaded with naturalWidth > 0. Identified UI/UX defects include:
+•	Orphan Grid Slots (BUG-009): New Arrivals displays 10 items in a 4-column desktop grid, leaving 2 blank slots on Row 3.
+•	Tablet Header Clipping (BUG-006): At 768×1024, BAG (2) clips off the right edge.
+•	Pre-Filled Form Values: #search pre-fills "Cashmere" (BUG-014), #admin pre-fills a personal admin email (BUG-002), and #account Order Tracking pre-populates #SN-2026-8492 / claire.dubois@atelier.com.
+•	Missing Password Toggle (BUG-013): Password inputs lack a show/hide toggle.
+12. Responsive Testing Results
+Viewport	Device Class	Horizontal Overflow	Mobile Menu	Observations
+1920×1080	Desktop (FHD)	None (1905 ≤ 1920)	Hidden	Clean layout; 2 orphan slots in New Arrivals Row 3
+1440×900	Desktop (Standard)	None (1425 ≤ 1440)	Hidden	Baseline layout; 41 buttons < 44px
+1366×768	Laptop	None (1351 ≤ 1366)	Hidden	Clean above-the-fold hero; no clipping
+1024×768	Tablet Landscape	None (1009 ≤ 1024)	Hidden	Tight header spacing; fits within viewport
+768×1024	Tablet Portrait	None (scrollW=753)	Hidden (Bug)	BUG-006: Desktop nav active; BAG (2) clipped at right edge
+430×932	Mobile Large	None (415 ≤ 430)	Visible	Hamburger menu renders cleanly
+390×844	Mobile Standard	None (375 ≤ 390)	Visible	BUG-014: Mobile menu remains open across hash navigation
+360×800	Mobile Small	None (345 ≤ 360)	Visible	Readable text; 31 touch targets < 44×44px
+
+13. Backend and API Testing Results
+Endpoint	Method	Request / Condition	HTTP Status	Observed Response / Behavior
+/api/health	GET	Standard health check	200 OK	{"ok":true,"storage":"supabase","supabaseAuth":true}
+/api/products	GET	Catalog retrieval	200 OK	Returns 20 products (20,940 bytes; ~805 ms duration)
+/api/auth/register	POST	Empty / short password (123)	400 Bad Req	{"error":"Please enter your full name."} / password length error
+/api/auth/register	POST	Valid new QA user / duplicate	200 / 409	Creates Supabase user; duplicate returns 409
+/api/auth/login	POST	Invalid email "notanemail"	400 Bad Req	Misleading "Email and password are required." (BUG-013)
+/api/auth/login	POST	Wrong credentials / Valid QA	401 / 200	401 Invalid email or password. / 200 returns signed token
+/api/orders	POST	Unauthenticated / Authenticated	401 / 200	401 unauth; authenticated demo order #SN-2026-5917 persisted
+/api/admin/orders	GET	Unauthenticated	401 Unauth	{"error":"Admin authentication required."}
+/api/orders/lookup	GET	Query with #SN-2026-5917	404 Not Found	Express 404 (Cannot GET /api/orders/lookup)
+
+Supabase Persistence Finding: Unlike earlier historical reports of storage: local, /api/health now reports "storage":"supabase","supabaseAuth":true, and orders #SN-2026-5917 and #SN-2026-4744 persisted in #account Order History across fresh browser logins. Cart items for unauthenticated users remain local to the browser session.
+14. Authentication Testing Results
+•	Registration & Duplicate Prevention: Creating qa.stylenest.20261130@gmail.com succeeded; re-registering returned 409 An account with this email already exists.
+•	Client & Server Validation: HTML5 required tooltips block empty fields in UI; server enforces 8-character minimum password (400) and rejects invalid credentials (401).
+•	Session Persistence (CRITICAL FAILURE — BUG-001): After signing in (QA shown in header), pressing browser Refresh (F5) immediately resets the user to logged-out state (SIGN IN in header, #checkout reverts to STEP 1 OF 2 · ACCOUNT REQUIRED).
+•	Protected Routes: #checkout Step 2 is gated behind authentication; /api/admin/* endpoints enforce 401 Admin authentication required.
+15. Security Testing Results
+Non-destructive security inspection identified the following findings:
+•	Hardcoded Admin Email Exposure (BUG-002 — Critical): Navigating to #admin pre-fills a personal Gmail administrator address (p***7@gmail.com, masked here for privacy) in the public ADMIN EMAIL input for any anonymous visitor.
+•	Missing Security Headers (BUG-011 — Medium): / omits Content-Security-Policy, X-Frame-Options, X-Content-Type-Options, and Referrer-Policy. Express API responses expose X-Powered-By: Express.
+•	Positive Controls: POST /api/orders (401), GET /api/admin/orders (401), and GET /api/admin/products (401) properly reject unauthenticated requests. Search input properly escapes HTML/script strings via React JSX rendering.
+16. Accessibility Testing Results
+•	Semantic HTML (BUG-010 — Medium): 0 <a> tags exist across the entire homepage (73 <button> elements used for navigation, product cards, and footer links), impairing screen-reader link lists and standard browser link behaviors.
+•	Keyboard & Focus: Tab navigation traverses header buttons in logical order with visible 1px outline (rgb(27, 28, 26)).
+•	Images & Headings: All 17 homepage images have non-empty alt attributes (missingAlt: 0). Heading hierarchy (H1 → H2 → H3 → H4) is well-structured.
+•	Form Labels & Touch Targets: Newsletter email input uses aria-label="Email address" without a <label for> element; 31–42 interactive buttons measure < 44×44px on mobile/tablet viewports.
+17. Performance Testing Results
+Observable browser performance metrics captured via window.performance.getEntriesByType('navigation') and resource timing at 1440×900:
+Performance Metric	Measured Value	Assessment
+Time to First Byte (TTFB)	72 ms	Fast (Vercel edge response)
+DOM Interactive	102 ms	Fast
+DOM Content Loaded	222 ms	Fast
+Window Load Event	226 ms	Fast
+Total Resource Requests	23	Moderate
+Total Transfer Size (BUG-007)	12,237 KB (~12.2 MB)	Poor — Unoptimized 680–760 KB JPEGs
+Slowest API Call (/api/products)	805 ms	Moderate — Cold/uncached DB fetch
+
+Note: Core Web Vitals (LCP, CLS, INP) and Lighthouse scores were not measured directly in headless Selenium and are not estimated.
+18. Detailed Bug and Defect Register
+BUG-001: Authentication Session Lost on Browser Page Refresh
+Field	Details
+1. Bug ID	BUG-001
+2. Bug Title	Authentication session is lost immediately upon browser page refresh
+3. Module	Authentication & Session Management
+4. Affected Page	Global Header, #checkout, #account
+5. Environment	Production (https://style-nest-beta.vercel.app/)
+6. Browser & Viewport	Chromium 156.0.8078.73 (1440×900)
+7. Severity	CRITICAL
+8. Priority	P0 (Immediate)
+9. Bug Category	Functional / Authentication
+10. Preconditions	Valid registered account (qa.stylenest.20261130@gmail.com)
+11. Steps to Reproduce	1. Open #cart and click SIGN IN. 2. Enter valid credentials and submit. 3. Verify header displays QA and #checkout shows Step 2 (Shipping & Payment). 4. Press browser Refresh (F5).
+12. Expected Result	User remains authenticated (QA in header, Step 2 accessible on #checkout).
+13. Actual Result	Header reverts to SIGN IN; #checkout reverts to STEP 1 OF 2 · ACCOUNT REQUIRED.
+14. Screenshot Evidence	Figure 6 (checkout_1440.png) vs. unauthenticated bag_1440.png
+15. Console/Network Evidence	POST /api/auth/login returns 200 OK with token, but session state is not hydrated after reload.
+16. Root Cause Analysis	Auth token/user state is held only in volatile React state or fails to rehydrate from localStorage/cookie on app mount.
+17. Recommended Technical Fix	Persist auth token in HttpOnly cookie or localStorage and validate via /api/auth/me on mount.
+18. Implementation Approach	Hydrate AuthContext in useEffect on initial load before rendering protected checkout/account views.
+19. Regression Testing Steps	Sign in → navigate to #checkout → refresh page → confirm Step 2 remains active.
+20. Testing Status	Confirmed Defect
+
+BUG-002: Hardcoded Personal Administrator Email Exposed on #admin
+Field	Details
+1. Bug ID	BUG-002
+2. Bug Title	Personal administrator email address pre-filled in public Admin Sign In form
+3. Module	Security / Admin Portal
+4. Affected Page	#admin (Admin Sign In)
+5. Environment	Production (https://style-nest-beta.vercel.app/#admin)
+6. Browser & Viewport	Chromium 156.0.8078.73 (1440×900)
+7. Severity	CRITICAL
+8. Priority	P0 (Immediate)
+9. Bug Category	Security / Privacy (PII Exposure)
+10. Preconditions	Anonymous visitor, no authentication required
+11. Steps to Reproduce	1. Scroll to footer and click Atelier Admin Portal (or visit #admin). 2. Inspect ADMIN EMAIL input.
+12. Expected Result	ADMIN EMAIL input is empty (placeholder="admin@stylenest.com") with no real personal email exposed.
+13. Actual Result	A real personal Gmail administrator address (p***7@gmail.com) is pre-populated in the value attribute.
+14. Screenshot Evidence	Figure 8 (footer_portal_1440.png)
+15. Console/Network Evidence	Visible directly in rendered DOM without authentication.
+16. Root Cause Analysis	Developer's personal email was hardcoded as useState default in the Admin Login component.
+17. Recommended Technical Fix	Remove hardcoded email from frontend state and bundle; use empty string "" initial state.
+18. Implementation Approach	Replace useState("...") with useState("") and add generic placeholder text.
+19. Regression Testing Steps	Visit #admin in incognito session → confirm ADMIN EMAIL value is empty.
+20. Testing Status	Confirmed Defect
+
+BUG-003: Direct URL Path Access Returns Vercel 404 Error
+Field	Details
+1. Bug ID	BUG-003
+2. Bug Title	Direct path requests (/men, /women, /about, /nonexistent-404) return Vercel 404
+3. Module	Routing & Deployment
+4. Affected Page	All non-root URL paths
+5. Environment	Production (Vercel)
+6. Browser & Viewport	Chromium 156.0.8078.73 (1440×900)
+7. Severity	HIGH
+8. Priority	P1 (High)
+9. Bug Category	Navigation / Deployment
+10. Preconditions	None
+11. Steps to Reproduce	1. Navigate directly to https://style-nest-beta.vercel.app/men or /about.
+12. Expected Result	Renders Men's Collection or a branded StyleNest 404 page with navigation back to store.
+13. Actual Result	Displays generic Vercel 404 (This page doesn't exist).
+14. Screenshot Evidence	Verified via Selenium (H1='This page doesn’t exist')
+15. Console/Network Evidence	HTTP 404 from Vercel edge.
+16. Root Cause Analysis	App relies on hash routing (#men) without vercel.json SPA rewrite rules or a fallback 404 view.
+17. Recommended Technical Fix	Add vercel.json rewrite { "source": "/(.*)", "destination": "/index.html" } and a React 404 route.
+18. Implementation Approach	Migrate to BrowserRouter or redirect clean paths to hash routes + render branded 404 component.
+19. Regression Testing Steps	Visit /men and /invalid-path directly → verify SPA loads or branded 404 renders.
+20. Testing Status	Confirmed Defect
+
+BUG-004: Footer Privacy Policy and Terms of Service Links Redirect to Homepage
+Field	Details
+1. Bug ID	BUG-004
+2. Bug Title	Privacy Policy and Terms of Service footer buttons route to #home with no content
+3. Module	Footer / Legal Compliance
+4. Affected Page	Global Footer
+5. Environment	Production
+6. Browser & Viewport	Chromium 156.0.8078.73 (1440×900)
+7. Severity	HIGH
+8. Priority	P1 (High)
+9. Bug Category	Functional / Dead Links
+10. Preconditions	None
+11. Steps to Reproduce	1. Scroll to footer. 2. Click Privacy Policy or Terms of Service.
+12. Expected Result	Opens dedicated Privacy Policy / Terms of Service page or modal.
+13. Actual Result	Silently navigates to #home without displaying any legal text.
+14. Screenshot Evidence	Figure 9 (footer_privacy_1440.png)
+15. Console/Network Evidence	URL changes to #home; no modal/route rendered.
+16. Root Cause Analysis	Button onClick handlers are wired to navigate('home') as placeholders.
+17. Recommended Technical Fix	Implement #privacy and #terms views or modal dialogs with complete legal disclosures.
+18. Implementation Approach	Add dedicated LegalPage component and wire footer links to #privacy and #terms.
+19. Regression Testing Steps	Click both footer links → verify readable legal policy content renders.
+20. Testing Status	Confirmed Defect
+
+BUG-005: Shopping Bag Pre-Seeded with 2 Items in Fresh Unauthenticated Session
+Field	Details
+1. Bug ID	BUG-005
+2. Bug Title	Fresh visitor session starts with BAG (2) ($1,175.00) pre-populated in cart
+3. Module	Shopping Cart
+4. Affected Page	Global Header, #cart
+5. Environment	Production
+6. Browser & Viewport	Chromium 156.0.8078.73 (1440×900)
+7. Severity	HIGH
+8. Priority	P1 (High)
+9. Bug Category	Functional / State Management
+10. Preconditions	Clean browser session with no prior user actions
+11. Steps to Reproduce	1. Open https://style-nest-beta.vercel.app/ in a fresh browser. 2. Observe BAG (2) in header and open #cart.
+12. Expected Result	New visitor starts with an empty bag (BAG (0)).
+13. Actual Result	Bag contains Cashmere Belted Coat ($680) and Sand Tailored Blazer ($495).
+14. Screenshot Evidence	Figure 4 (bag_1440.png)
+15. Console/Network Evidence	No /api/cart call; seeded in initial client state.
+16. Root Cause Analysis	Demo/seed array left in CartContext default initializer.
+17. Recommended Technical Fix	Initialize cart state as [] when no saved cart exists in storage.
+18. Implementation Approach	Remove hardcoded demo items from INITIAL_CART constant.
+19. Regression Testing Steps	Clear storage → reload / → confirm BAG (0).
+20. Testing Status	Confirmed Defect
+
+BUG-006: Tablet 768×1024 Header Clips BAG (2) at Right Edge
+Field	Details
+1. Bug ID	BUG-006
+2. Bug Title	BAG (2) button text is clipped/truncated at right edge on 768×1024 tablet viewport
+3. Module	Responsive Header
+4. Affected Page	Global Header
+5. Environment	Production
+6. Browser & Viewport	Chromium 156.0.8078.73 (768×1024)
+7. Severity	HIGH
+8. Priority	P1 (High)
+9. Bug Category	Responsive UI/UX
+10. Preconditions	Viewport width 768px
+11. Steps to Reproduce	1. Resize browser to 768×1024. 2. Inspect top-right header area.
+12. Expected Result	Either mobile hamburger menu renders or all header items fit within 768px without clipping.
+13. Actual Result	Desktop nav renders at md: (768px) and BAG (2) is cut off (BA...).
+14. Screenshot Evidence	Figure 10 (vp_768x1024_home.png)
+15. Console/Network Evidence	scrollWidth=753 with 15px scrollbar leaves insufficient width for full label.
+16. Root Cause Analysis	Tailwind md: (768px) breakpoint triggers desktop nav prematurely before horizontal space allows all 8 header items.
+17. Recommended Technical Fix	Switch desktop nav breakpoint from md: (768px) to lg: (1024px).
+18. Implementation Approach	Update header classes from hidden md:flex / md:hidden to hidden lg:flex / lg:hidden.
+19. Regression Testing Steps	Verify 768×1024 and 1024×768 headers show zero clipping.
+20. Testing Status	Confirmed Defect
+
+BUG-007: Excessive Initial Page Payload (12.2 MB) from Unoptimized JPEGs
+Field	Details
+1. Bug ID	BUG-007
+2. Bug Title	Homepage transfers 12,237 KB (~12.2 MB) on initial load due to unoptimized images
+3. Module	Performance / Assets
+4. Affected Page	Homepage (/) & Catalog
+5. Environment	Production
+6. Browser & Viewport	Chromium 156.0.8078.73 (1440×900)
+7. Severity	MEDIUM
+8. Priority	P2 (Normal)
+9. Bug Category	Performance
+10. Preconditions	Empty cache
+11. Steps to Reproduce	1. Load / and inspect performance.getEntriesByType('resource').
+12. Expected Result	Total initial image payload < 2 MB using WebP/AVIF and loading="lazy".
+13. Actual Result	12,237 KB transferred across 23 requests; individual JPEGs measure 681–759 KB.
+14. Screenshot Evidence	Performance Timing output (Section 17)
+15. Console/Network Evidence	wide_leg_ivory_silk_tailoring...jpg (759 KB), obsidian_leather_boots...jpg (716 KB).
+16. Root Cause Analysis	Full-resolution JPEGs served without compression, responsive srcset, or lazy loading.
+17. Recommended Technical Fix	Convert product images to compressed WebP (~80–120 KB), add loading="lazy" below the fold.
+18. Implementation Approach	Run Vite image optimization or Vercel Image Optimization (/_vercel/image).
+19. Regression Testing Steps	Reload / with empty cache → verify total transfer < 2.5 MB.
+20. Testing Status	Confirmed Defect
+
+BUG-008: Order Tracking (Check Order Status) Fails to Return Status for Valid Order
+Field	Details
+1. Bug ID	BUG-008
+2. Bug Title	Submitting a valid order number (#SN-2026-5917) in Order Tracking produces no result
+3. Module	Account & Order Lookup
+4. Affected Page	#account
+5. Environment	Production
+6. Browser & Viewport	Chromium 156.0.8078.73 (1440×900)
+7. Severity	MEDIUM
+8. Priority	P2 (Normal)
+9. Bug Category	Functional
+10. Preconditions	Valid placed order #SN-2026-5917 under qa.stylenest.20261130@gmail.com
+11. Steps to Reproduce	1. Open #account. 2. Enter #SN-2026-5917 and email. 3. Click TRACK ORDER.
+12. Expected Result	Displays order status (ORDER CONFIRMED) and shipment details or clear error message.
+13. Actual Result	UI displays no tracking result, loading indicator, or error feedback.
+14. Screenshot Evidence	Verified via Selenium on #account; GET /api/orders/lookup returns 404.
+15. Console/Network Evidence	GET /api/orders/lookup → 404 Not Found.
+16. Root Cause Analysis	Order lookup backend endpoint or form submission handler is missing or disconnected.
+17. Recommended Technical Fix	Implement GET /api/orders/lookup (or POST) querying Supabase orders by reference + email.
+18. Implementation Approach	Add rate-limited lookup endpoint and render status card / inline error in #account.
+19. Regression Testing Steps	Submit #SN-2026-5917 + email → verify status card renders.
+20. Testing Status	Confirmed Defect
+
+BUG-009: New Arrivals 4-Column Grid Leaves 2 Orphan Empty Slots on Row 3
+Field	Details
+1. Bug ID	BUG-009
+2. Bug Title	New Arrivals displays 10 items in a 4-column grid, leaving 2 blank trailing cells
+3. Module	Homepage Product Grid
+4. Affected Page	#home
+5. Environment	Production
+6. Browser & Viewport	Chromium 156.0.8078.73 (1440×900, 1920×1080)
+7. Severity	MEDIUM
+8. Priority	P2 (Normal)
+9. Bug Category	UI/UX Layout
+10. Preconditions	Desktop viewport (>= 1024px)
+11. Steps to Reproduce	1. Load / at 1440×900. 2. Scroll to New Arrivals section.
+12. Expected Result	Grid displays 8 or 12 items so every row is symmetrically filled.
+13. Actual Result	Row 3 contains only 2 cards (Sand Tailored Blazer, Cashmere Belted Coat) with 50% empty whitespace.
+14. Screenshot Evidence	Figure 3 (home_section4_1440.png)
+15. Console/Network Evidence	10 products have isNewArrival: true in /api/products.
+16. Root Cause Analysis	Product count (10) is not divisible by desktop grid column count (4).
+17. Recommended Technical Fix	Slice New Arrivals to 8 items on homepage (with "View All" link) or add 2 more new arrivals (12).
+18. Implementation Approach	newArrivals.slice(0, 8) in homepage grid component.
+19. Regression Testing Steps	Inspect New Arrivals at 1440×900 → confirm balanced rows.
+20. Testing Status	Confirmed Defect
+
+BUG-010: Non-Semantic <button> Elements Used for All Navigation and Product Links
+Field	Details
+1. Bug ID	BUG-010
+2. Bug Title	Zero <a> anchor tags on storefront; all 73 navigation/product/footer links use <button>
+3. Module	Accessibility & Semantic HTML
+4. Affected Page	Global
+5. Environment	Production
+6. Browser & Viewport	Chromium 156.0.8078.73 (1440×900)
+7. Severity	MEDIUM
+8. Priority	P2 (Normal)
+9. Bug Category	Accessibility / SEO
+10. Preconditions	None
+11. Steps to Reproduce	1. Load / and query document.querySelectorAll('a').length.
+12. Expected Result	Navigation, product cards, and footer routes use semantic <a href="#..."> tags.
+13. Actual Result	links: 0, buttons: 73. Users cannot right-click "Open in new tab" or middle-click.
+14. Screenshot Evidence	DOM audit output (Section 16)
+15. Console/Network Evidence	landmarks.links === 0.
+16. Root Cause Analysis	Navigation implemented via <button onClick={() => setRoute(...)}> instead of <a href>.
+17. Recommended Technical Fix	Replace navigation <button> elements with <a href="#men"> / <Link> components.
+18. Implementation Approach	Reserve <button> strictly for actions (ADD TO BAG, SIGN IN modal, REMOVE).
+19. Regression Testing Steps	Verify document.querySelectorAll('header nav a').length > 0 and middle-click opens tab.
+20. Testing Status	Confirmed Defect
+
+BUG-011: Missing Security Headers and X-Powered-By: Express Exposure
+Field	Details
+1. Bug ID	BUG-011
+2. Bug Title	Storefront omits CSP, X-Frame-Options, and X-Content-Type-Options; API exposes X-Powered-By
+3. Module	Security / Infrastructure
+4. Affected Page	/ and /api/*
+5. Environment	Production (Vercel + Express)
+6. Browser & Viewport	HTTP Header Inspection
+7. Severity	MEDIUM
+8. Priority	P2 (Normal)
+9. Bug Category	Security Hardening
+10. Preconditions	None
+11. Steps to Reproduce	1. Inspect HTTP response headers for / and /api/health.
+12. Expected Result	X-Frame-Options, Content-Security-Policy, X-Content-Type-Options present; X-Powered-By suppressed.
+13. Actual Result	All three headers missing on /; X-Powered-By: Express present on /api/*.
+14. Screenshot Evidence	curl header output (Section 15)
+15. Console/Network Evidence	x-powered-by: Express returned on /api/health and /api/products.
+16. Root Cause Analysis	Express app.disable('x-powered-by') / helmet() not enabled; vercel.json headers unconfigured.
+17. Recommended Technical Fix	Enable helmet() in Express and configure security headers in vercel.json.
+18. Implementation Approach	Add app.use(helmet()) and Vercel headers array for /.*.
+19. Regression Testing Steps	Re-check headers via curl -I → verify X-Powered-By absent and CSP/X-Frame-Options set.
+20. Testing Status	Confirmed Defect
+
+BUG-012: Missing /favicon.ico Triggers 404 Console Error on Every Load
+Field	Details
+1. Bug ID	BUG-012
+2. Bug Title	GET /favicon.ico returns 404 SEVERE console error on initial page load
+3. Module	Assets / Browser Console
+4. Affected Page	Global
+5. Environment	Production
+6. Browser & Viewport	Chromium 156.0.8078.73
+7. Severity	LOW
+8. Priority	P3 (Low)
+9. Bug Category	Network / Console
+10. Preconditions	None
+11. Steps to Reproduce	1. Open / with DevTools Console open.
+12. Expected Result	Branded favicon loads with 200 OK and zero console errors.
+13. Actual Result	[SEVERE] https://style-nest-beta.vercel.app/favicon.ico - 404 ().
+14. Screenshot Evidence	Browser console log output (Section 2)
+15. Console/Network Evidence	404 on /favicon.ico.
+16. Root Cause Analysis	No favicon.ico or <link rel="icon"> asset included in public/ directory.
+17. Recommended Technical Fix	Add StyleNest SVG/ICO favicon to public/ and reference in index.html.
+18. Implementation Approach	<link rel="icon" type="image/svg+xml" href="/favicon.svg" />.
+19. Regression Testing Steps	Reload / → verify 0 SEVERE console errors.
+20. Testing Status	Confirmed Defect
+
+BUG-013: Auth Modal Lacks Password Visibility Toggle, Autocomplete, and Email Format Message
+Field	Details
+1. Bug ID	BUG-013
+2. Bug Title	Password field lacks visibility toggle & autocomplete; invalid email login returns misleading error
+3. Module	Authentication UX
+4. Affected Page	Sign In / Create Account Modal & /api/auth/login
+5. Environment	Production
+6. Browser & Viewport	Chromium 156.0.8078.73 (1440×900)
+7. Severity	LOW
+8. Priority	P3 (Low)
+9. Bug Category	UI/UX & Validation
+10. Preconditions	Open Sign In modal
+11. Steps to Reproduce	1. Open Sign In modal and inspect password input. 2. POST /api/auth/login with {"email":"notanemail","password":"Password123!"}.
+12. Expected Result	Eye icon toggles password visibility; autocomplete="current-password" set; API returns "Please enter a valid email address."
+13. Actual Result	toggleBtns: 0; DOM warning for missing autocomplete; API returns "Email and password are required."
+14. Screenshot Evidence	Figure 5 (signin_1440.png)
+15. Console/Network Evidence	[DOM] Input elements should have autocomplete attributes (suggested: "current-password").
+16. Root Cause Analysis	Plain <input type="password"> without toggle state; backend checks email regex in same if block as empty check.
+17. Recommended Technical Fix	Add show/hide password toggle button, autoComplete attributes, and distinct email-format validation message.
+18. Implementation Approach	Separate `!email
+19. Regression Testing Steps	Toggle password visibility; send invalid email to /api/auth/login → confirm specific error message.
+20. Testing Status	Confirmed Defect
+
+BUG-014: Search Pre-Fills "Cashmere" and Mobile Menu Stays Open Across Hash Navigation
+Field	Details
+1. Bug ID	BUG-014
+2. Bug Title	#search pre-populates "Cashmere" by default; mobile menu remains open after hash change
+3. Module	Search & Mobile Navigation
+4. Affected Page	#search and Mobile Header (390×844)
+5. Environment	Production
+6. Browser & Viewport	Chromium (1440×900 & 390×844)
+7. Severity	LOW
+8. Priority	P3 (Low)
+9. Bug Category	UI/UX
+10. Preconditions	Open #search or open mobile menu at 390×844
+11. Steps to Reproduce	1. Click SEARCH in header. 2. On 390×844, open hamburger menu and navigate to #cart.
+12. Expected Result	Search opens empty; mobile menu closes automatically on route/hash change.
+13. Actual Result	Search opens with "Cashmere" pre-typed; mobile menu remains open covering #cart.
+14. Screenshot Evidence	Figure 11 (vp_390x844_cart.png) & Figure 12 (search_1440.png)
+15. Console/Network Evidence	Observed in DOM and screenshots.
+16. Root Cause Analysis	Search state initialized to "Cashmere"; mobile drawer lacks hashchange / useEffect([route]) close listener.
+17. Recommended Technical Fix	Initialize search query to "" and close mobile drawer on any route/hash change.
+18. Implementation Approach	useEffect(() => setMobileMenuOpen(false), [currentRoute]).
+19. Regression Testing Steps	Open #search → confirm empty; navigate on mobile → confirm drawer closes.
+20. Testing Status	Confirmed Defect
+
+19. Screenshot Evidence
+ 
+Figure 3: Homepage New Arrivals 4-column grid at 1440×900 showing 2 orphan empty slots on Row 3 (BUG-009).
+ 
+Figure 4: Shopping Bag (#cart) in a fresh unauthenticated session pre-seeded with 2 items totaling $1,175.00 (BUG-005).
+ 
+Figure 5: Sign In modal lacking a password visibility toggle and autocomplete attribute (BUG-013).
+ 
+Figure 6: Authenticated Checkout Step 2 (Shipping & Payment) before page refresh (lost on refresh per BUG-001).
+ 
+Figure 7: Order Confirmation page (#confirmation) displaying generated order #SN-2026-5917.
+ 
+Figure 8: Public #admin Sign In page exposing a pre-filled personal Gmail administrator address (BUG-002).
+ 
+Figure 9: Clicking Privacy Policy or Terms of Service in footer redirects silently to #home (BUG-004).
+ 
+Figure 10: Tablet 768×1024 header showing BAG (2) clipped off the right viewport edge (BUG-006).
+ 
+Figure 11: Mobile 390×844 view showing open navigation drawer persisting over #cart (BUG-014).
+ 
+Figure 12: Search view (#search) pre-populated with "Cashmere" by default (BUG-014).
+20. Root Cause Analysis
+Because StyleNest source files were not provided, root causes are inferred from observed runtime behavior, HTTP responses, and rendered DOM:
+•	Volatile Auth State (BUG-001 — Frontend / Authentication Layer): POST /api/auth/login returns a valid signed token, yet refreshing the browser resets the session. This indicates the React auth context either stores the token solely in memory (useState) or fails to rehydrate and validate the token from localStorage/cookies on mount. (Source-code inspection required to confirm exact AuthContext implementation.)
+•	Development Defaults Left in Production (BUG-002, BUG-005, BUG-014 — Frontend Layer): Pre-filled personal admin email on #admin, pre-seeded BAG (2) cart items, and pre-filled "Cashmere" search query stem from hardcoded demo/developer defaults remaining in initial component state.
+•	SPA Routing & Breakpoint Mismatch (BUG-003, BUG-006, BUG-010 — Frontend / Deployment Layer): Using <button> elements with hash state rather than <a href> and BrowserRouter + vercel.json rewrites breaks direct URL paths and accessibility. Using Tailwind's md: (768px) breakpoint for the full 8-item desktop header causes overflow on 768×1024 tablets.
+•	Unoptimized Static Assets & Missing Endpoint (BUG-007, BUG-008, BUG-011, BUG-012 — Backend / Infra Layer): Raw ~700 KB JPEGs inflate page weight to 12.2 MB; /api/orders/lookup returns 404; Express lacks helmet() security headers; and public/favicon.ico is absent.
+21. Recommended Technical Fixes
+1.	Persist Auth Session (BUG-001 — Frontend / Auth): Store the auth token in an HttpOnly cookie (or localStorage with /api/auth/me verification) and rehydrate before rendering protected routes.
+useEffect(() => {
+  const token = localStorage.getItem('sn_auth_token');
+  if (!token) return setAuthReady(true);
+  fetch('/api/auth/me', { headers: { Authorization: `Bearer ${token}` } })
+    .then(r => (r.ok ? r.json() : Promise.reject()))
+    .then(data => setUser(data.user))
+    .catch(() => localStorage.removeItem('sn_auth_token'))
+    .finally(() => setAuthReady(true));
+}, []);
+1.	Remove Hardcoded Defaults (BUG-002, BUG-005, BUG-014 — Frontend): Set #admin email initial state to "", initial guest cart to [], and #search default query to "".
+2.	Add Vercel SPA Rewrites & Security Headers (BUG-003, BUG-011 — Deployment / Express): Add vercel.json rewrites and security headers, and enable app.disable('x-powered-by') + helmet() in Express.
+3.	Fix Tablet Header Breakpoint & Mobile Drawer (BUG-006, BUG-014 — CSS / React): Change desktop nav breakpoint from md: (768px) to lg: (1024px) and close the mobile drawer inside useEffect(() => setMenuOpen(false), [route]).
+4.	Optimize Images & Complete Legal/Tracking Features (BUG-004, BUG-007, BUG-008, BUG-012): Convert JPEGs to WebP (<120 KB), add loading="lazy", implement GET /api/orders/lookup, add /favicon.ico, and build #privacy / #terms pages.
+22. Regression Testing Recommendations
+After applying fixes, execute the following targeted regression suite:
+•	Auth & Checkout Suite: Sign in → navigate to #checkout → refresh browser (F5) → verify Step 2 remains active → complete demo order → track order on #account.
+•	Clean-Session Cart Suite: Open incognito window → verify BAG (0) → add item → refresh → verify BAG (1).
+•	Responsive Matrix: Re-test 768×1024 header (no BAG clipping) and 390×844 mobile menu auto-close on navigation.
+•	Security & Asset Check: Verify #admin email field is empty, X-Powered-By is removed, CSP / X-Frame-Options are present, /favicon.ico returns 200, and homepage payload < 2.5 MB.
+ 
+23. Test Execution Summary
+Testing Category	Total	Passed	Failed	Blocked	Not Implemented	Pass Rate
+Navigation & Routing	8	5	3	0	0	62.5%
+Product Catalog, Search & PDP	10	8	1	0	1	80.0%
+Shopping Cart & Wishlist	8	7	1	0	0	87.5%
+Authentication & Checkout	9	5	2	1	1	55.6%
+UI/UX & Responsive (8 Viewports)	5	2	3	0	0	40.0%
+Backend, Security, A11y & Perf	8	2	4	0	2	25.0%
+Total	48	29	14	1	4	60.4%
+
+ 
+24. Risk Assessment
+Risk Area	Likelihood	Impact	Mitigation
+Cart Abandonment from Session Loss (BUG-001)	High	Critical	Persist JWT/session across page refreshes immediately.
+Targeted Phishing / Credential Stuffing (BUG-002)	Medium	Critical	Remove exposed personal admin email from #admin immediately.
+Legal / Compliance Exposure (BUG-004)	High	High	Publish real Privacy Policy and Terms of Service pages.
+Mobile/Tablet Conversion Drop (BUG-006, BUG-007)	High	Medium	Fix 768px header clipping and compress 12.2 MB image payload.
+
+25. Final Quality Assessment
+Overall Quality Rating: Conditional / Not Ready for Production Launch (60.4% Pass Rate). StyleNest demonstrates strong visual craft, clean Supabase catalog and order persistence, and accurate cart math. However, the 2 Critical defects (BUG-001 session loss on refresh and BUG-002 exposed admin email) and 4 High defects (BUG-003 direct-path 404s, BUG-004 dead legal links, BUG-005 pre-seeded cart, BUG-006 tablet header clipping) must be resolved before public release.
+26. Conclusion
+Completing the P0 and P1 fixes outlined in Section 21—particularly session persistence, removing hardcoded developer defaults, fixing the 768px responsive breakpoint, implementing legal pages, and optimizing product images—will elevate StyleNest from a polished prototype to a production-grade luxury e-commerce storefront.
+ 
+27. Appendix – Test Cases and Evidence
+Test ID	Category	Test Case Description	Status	Linked Bug / Evidence
+TC-001	Navigation	Homepage initial load & title verification	Passed	home_1440.png
+TC-002	Navigation	Header MEN & WOMEN routing (#men, #women)	Passed	nav_men_1440.png
+TC-003	Navigation	Browser Back, Forward & Hash Refresh	Passed	Selenium verified
+TC-004	Navigation	Direct URL path access (/men, /about, /404)	Failed	BUG-003
+TC-005	Navigation	Footer Privacy Policy & Terms of Service	Failed	BUG-004 (footer_privacy_1440.png)
+TC-006	Navigation	Footer Account & Order Lookup (#account)	Passed	footer_account_1440.png
+TC-007	Navigation	Footer Size & Fit Guide modal	Passed	footer_sizeguide_1440.png
+TC-008	Navigation	Semantic <a> link tags & right-click support	Failed	BUG-010 (0 <a> tags)
+TC-009	Product	/api/products returns 20 items with valid data	Passed	200 OK (20 items)
+TC-010	Product	Men's category filter pills (Outerwear/Tailoring/etc.)	Passed	Counts: 3, 3, 2, 1, 9
+TC-011	Product	Sort dropdown (Price Low-High, High-Low, Newest)	Passed	$260 first / $820 first
+TC-012	Product	Price range filter availability	Not Implemented	Absent from UI
+TC-013	Product	PDP details, color swatches & OOS XL disabled	Passed	pdp_saddle_1440.png
+TC-014	Search	Valid keyword search ("Silk" → 6 results)	Passed	Selenium verified
+TC-015	Search	Empty query ("" → 20) & no-match ("xyz..." → 0)	Passed	search_nomatch_1440.png
+TC-016	Search	Search default state (pre-filled "Cashmere")	Failed	BUG-014 (search_1440.png)
+TC-017	Product	Dedicated About & Contact pages	Not Implemented	Only footer email/address
+TC-018	Product	Homepage image rendering (17/17 loaded)	Passed	naturalWidth > 0
+TC-019	Cart	Fresh session initial cart state (BAG (0))	Failed	BUG-005 (bag_1440.png)
+TC-020	Cart	Add product from PDP updates bag count & subtotal	Passed	BAG (2→3), $1,565.00
+TC-021	Cart	Increase & decrease item quantity recalculation	Passed	$1,175 → $1,855 → $1,175
+TC-022	Cart	Remove all items renders Empty Bag state	Passed	cart_empty_1440.png
+TC-023	Cart	Cart persistence across browser page refresh	Passed	BAG (3) persisted
+TC-024	Wishlist	Toggle heart icon updates wishlist count & drawer	Passed	wishlist_1440.png
+TC-025	Cart	Cross-page cart badge synchronization	Passed	Consistent across routes
+TC-026	Cart	Newsletter subscription form interaction	Passed	Form accepts input
+TC-027	Auth	Empty form & HTML5 required field validation	Passed	signup_1440.png
+TC-028	Auth	Create new QA account & duplicate prevention (409)	Passed	/api/auth/register
+TC-029	Auth	Invalid credentials (401) & valid login (200)	Passed	/api/auth/login
+TC-030	Auth	Session persistence across page refresh (F5)	Failed	BUG-001
+TC-031	Auth	Password visibility toggle & email format error	Failed	BUG-013 (signin_1440.png)
+TC-032	Checkout	Guest checkout option	Not Implemented	Registration required
+TC-033	Checkout	Authenticated Step 2 demo order (#SN-2026-5917)	Passed	order_confirmation_1440.png
+TC-034	Checkout	Live payment gateway settlement	Blocked	Demo card only; no live PSP
+TC-035	Checkout	Order history persistence in #account	Passed	#SN-2026-5917 & #SN-2026-4744
+TC-036	UI/UX	Homepage New Arrivals grid symmetry	Failed	BUG-009 (home_section4_1440.png)
+TC-037	Responsive	Desktop viewports (1920, 1440, 1366)	Passed	Zero horizontal overflow
+TC-038	Responsive	Tablet 768×1024 header layout	Failed	BUG-006 (vp_768x1024_home.png)
+TC-039	Responsive	Mobile viewports (430, 390, 360) overflow	Passed	vp_390x844_home.png
+TC-040	Responsive	Mobile drawer state on route change	Failed	BUG-014 (vp_390x844_cart.png)
+TC-041	Backend	/api/health Supabase status check	Passed	storage: supabase
+TC-042	Backend	Order Tracking (TRACK ORDER) for #SN-2026-5917	Failed	BUG-008 (/api/orders/lookup 404)
+TC-043	Security	#admin login form PII exposure check	Failed	BUG-002 (footer_portal_1440.png)
+TC-044	Security	Unauthenticated /api/orders & /api/admin/* (401)	Passed	Properly rejected (401)
+TC-045	Security	HTTP security headers (CSP, X-Frame-Options)	Failed	BUG-011
+TC-046	Performance	Initial page transfer weight (12.2 MB)	Failed	BUG-007
+TC-047	Console	Missing /favicon.ico (404 console error)	Failed	BUG-012
+TC-048	Accessibility	Image alt text, heading hierarchy & Tab focus	Passed	missingAlt: 0, visible focus
+

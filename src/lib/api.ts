@@ -22,6 +22,7 @@ export function getApiAuthToken(): string | null {
 
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   const headers = new Headers(init.headers);
+  headers.set('X-Requested-With', 'XMLHttpRequest');
   if (!headers.has('Content-Type') && init.body) {
     headers.set('Content-Type', 'application/json');
   }
@@ -31,6 +32,7 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
 
   const res = await fetch(path, {
     ...init,
+    credentials: 'same-origin',
     headers,
   });
 
@@ -93,6 +95,11 @@ export const api = {
     }>('/api/auth/login', {
       method: 'POST',
       body: JSON.stringify(payload),
+    }),
+
+  logout: () =>
+    request<{ ok: boolean }>('/api/auth/logout', {
+      method: 'POST',
     }),
 
   fetchMe: () =>

@@ -821,12 +821,15 @@ export class StoreDatabase {
 
   async getOrderByNumber(orderNumber: string): Promise<ServerOrder | null> {
     const clean = orderNumber.trim().toUpperCase();
+    if (!clean) return null;
     const normalized = clean.startsWith('#') ? clean : `#${clean}`;
+    const withoutHash = clean.startsWith('#') ? clean.slice(1) : clean;
     if ((await this.ensureSupabaseReady()) && this.supabase) {
       const { data, error } = await this.supabase
         .from('orders')
         .select('*')
-        .eq('order_number', normalized)
+        .or(`order_number.ilike.${normalized},order_number.ilike.${withoutHash}`)
+        .limit(1)
         .maybeSingle();
       if (error) {
         console.error('Supabase getOrderByNumber failed:', error.message);
@@ -835,9 +838,10 @@ export class StoreDatabase {
       return data ? mapSupabaseOrder(data as Record<string, unknown>) : null;
     }
     return (
-      readLocalStore().orders.find(
-        (o) => o.orderNumber.toUpperCase() === normalized,
-      ) ?? null
+      readLocalStore().orders.find((o) => {
+        const ord = o.orderNumber.trim().toUpperCase();
+        return ord === normalized || ord === withoutHash;
+      }) ?? null
     );
   }
 

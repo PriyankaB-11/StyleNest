@@ -3,6 +3,8 @@ import type { NextFunction, Request, Response } from 'express';
 import type { AuthTokenPayload, PublicUser, ServerUser } from './types.ts';
 
 const EPHEMERAL_SECRET = crypto.randomBytes(32).toString('hex');
+export const SESSION_COOKIE_NAME = 'sn_session';
+const SESSION_MAX_AGE_SECONDS = 60 * 60 * 24 * 7;
 
 function getSigningSecret(): string {
   const configured = process.env.SESSION_SECRET?.trim();
@@ -39,7 +41,7 @@ export function signAuthToken(user: PublicUser): string {
     email: user.email,
     name: user.name,
     role: user.role,
-    exp: Date.now() + 1000 * 60 * 60 * 24 * 7,
+    exp: Date.now() + 1000 * SESSION_MAX_AGE_SECONDS,
   };
   const encodedPayload = Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url');
   const sig = crypto
@@ -88,15 +90,106 @@ export function toPublicUser(user: ServerUser): PublicUser {
   };
 }
 
+function isHttpsRequest(req: Request): boolean {
+  if (req.secure) return true;
+  const proto = req.headers['x-forwarded-proto'];
+  if (typeof proto === 'string' && proto.split(',')[0].trim() === 'https') {
+    return true;
+  }
+  return Boolean(process.env.VERCEL);
+}
+
+export function setSessionCookie(req: Request, res: Response, token: string): void {
+  const encoded = encodeURIComponent(token);
+  const https = isHttpsRequest(req);
+  const parts = [
+    `${SESSION_COOKIE_NAME}=${encoded}`,
+    'Path=/',
+    `Max-Age=${SESSION_MAX_AGE_SECONDS}`,
+    'HttpOnly',
+    https ? 'SameSite=None' : 'SameSite=Lax',
+  ];
+  if (https) {
+    parts.push('Secure', 'Partitioned');
+  }
+  res.append('Set-Cookie', parts.join('; '));
+}
+
+export function clearSessionCookie(req: Request, res: Response): void {
+  const https = isHttpsRequest(req);
+  const parts = [
+    `${SESSION_COOKIE_NAME}=`,
+    'Path=/',
+    'Max-Age=0',
+    'HttpOnly',
+    https ? 'SameSite=None' : 'SameSite=Lax',
+  ];
+  if (https) {
+    parts.push('Secure', 'Partitioned');
+  }
+  res.append('Set-Cookie', parts.join('; '));
+}
+
+function parseCookies(header?: string): Record<string, string> {
+  if (!header) return {};
+  const result: Record<string, string> = {};
+  for (const pair of header.split(';')) {
+    const idx = pair.indexOf('=');
+    if (idx <= 0) continue;
+    const key = pair.slice(0, idx).trim();
+    const val = pair.slice(idx + 1).trim();
+    if (!key) continue;
+    try {
+      result[key] = decodeURIComponent(val);
+    } catch {
+      result[key] = val;
+    }
+  }
+  return result;
+}
+
 export interface AuthenticatedRequest extends Request {
   auth?: AuthTokenPayload;
 }
 
-function extractBearerToken(req: Request): string | null {
+function extractAuthToken(
+  req: Request,
+): { token: string; source: 'bearer' | 'cookie' } | null {
   const header = req.headers.authorization;
-  if (!header || !header.startsWith('Bearer ')) return null;
-  const token = header.slice('Bearer '.length).trim();
-  return token || null;
+  if (header && header.startsWith('Bearer ')) {
+    const token = header.slice('Bearer '.length).trim();
+    if (token) return { token, source: 'bearer' };
+  }
+  const cookies = parseCookies(req.headers.cookie);
+  const cookieToken = cookies[SESSION_COOKIE_NAME]?.trim();
+  if (cookieToken) {
+    return { token: cookieToken, source: 'cookie' };
+  }
+  return null;
+}
+
+function hasValidCookieCsrf(req: Request): boolean {
+  if (['GET', 'HEAD', 'OPTIONS'].includes(req.method.toUpperCase())) {
+    return true;
+  }
+  const xRequestedWith = req.headers['x-requested-with'];
+  if (typeof xRequestedWith === 'string' && xRequestedWith.trim().length > 0) {
+    return true;
+  }
+  const hostHeader =
+    (typeof req.headers['x-forwarded-host'] === 'string' &&
+      req.headers['x-forwarded-host'].split(',')[0].trim()) ||
+    req.headers.host ||
+    '';
+  const origin = req.headers.origin;
+  if (typeof origin === 'string' && hostHeader) {
+    try {
+      if (new URL(origin).host === hostHeader) return true;
+    } catch {
+      return false;
+    }
+  }
+  return false;
 }
 
 export function optionalAuth(
@@ -104,9 +197,9 @@ export function optionalAuth(
   _res: Response,
   next: NextFunction,
 ): void {
-  const token = extractBearerToken(req);
-  if (token) {
-    const payload = verifyAuthToken(token);
+  const extracted = extractAuthToken(req);
+  if (extracted) {
+    const payload = verifyAuthToken(extracted.token);
     if (payload) {
       req.auth = payload;
     }
@@ -119,12 +212,16 @@ export function requireAuth(
   res: Response,
   next: NextFunction,
 ): void {
-  const token = extractBearerToken(req);
-  if (!token) {
+  const extracted = extractAuthToken(req);
+  if (!extracted) {
     res.status(401).json({ error: 'Authentication required.' });
     return;
   }
-  const payload = verifyAuthToken(token);
+  if (extracted.source === 'cookie' && !hasValidCookieCsrf(req)) {
+    res.status(403).json({ error: 'Cross-site request validation failed.' });
+    return;
+  }
+  const payload = verifyAuthToken(extracted.token);
   if (!payload) {
     res.status(401).json({ error: 'Session expired or invalid. Please sign in again.' });
     return;
@@ -138,12 +235,16 @@ export function requireAdmin(
   res: Response,
   next: NextFunction,
 ): void {
-  const token = extractBearerToken(req);
-  if (!token) {
+  const extracted = extractAuthToken(req);
+  if (!extracted) {
     res.status(401).json({ error: 'Admin authentication required.' });
     return;
   }
-  const payload = verifyAuthToken(token);
+  if (extracted.source === 'cookie' && !hasValidCookieCsrf(req)) {
+    res.status(403).json({ error: 'Cross-site request validation failed.' });
+    return;
+  }
+  const payload = verifyAuthToken(extracted.token);
   if (!payload) {
     res.status(401).json({ error: 'Admin session expired or invalid.' });
     return;

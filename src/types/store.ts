@@ -8,7 +8,12 @@ export type PageRoute =
   | 'checkout'
   | 'confirmation'
   | 'account'
-  | 'admin';
+  | 'admin'
+  | 'privacy'
+  | 'terms'
+  | 'about'
+  | 'contact'
+  | 'not-found';
 
 export type Department = 'men' | 'women';
 

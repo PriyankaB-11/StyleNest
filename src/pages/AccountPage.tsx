@@ -1,4 +1,4 @@
-import { FormEvent, useState } from 'react';
+import { FormEvent, type MouseEvent, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { formatCurrency } from '../data/catalog';
 import { api } from '../lib/api';
@@ -18,10 +18,18 @@ const STATUS_LABELS: Record<string, string> = {
   cancelled: 'Cancelled',
 };
 
+function handleAnchorClick(e: MouseEvent<HTMLAnchorElement>, action: () => void) {
+  if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) {
+    return;
+  }
+  e.preventDefault();
+  action();
+}
+
 export function AccountPage({ onNavigate, onOpenAuth }: AccountPageProps) {
-  const { user, orders, isAuthenticated, isAdmin, logout } = useAuth();
-  const [lookupOrderNumber, setLookupOrderNumber] = useState('#SN-2026-8492');
-  const [lookupEmail, setLookupEmail] = useState('claire.dubois@atelier.com');
+  const { user, orders, authReady, isAuthenticated, isAdmin, logout } = useAuth();
+  const [lookupOrderNumber, setLookupOrderNumber] = useState('');
+  const [lookupEmail, setLookupEmail] = useState('');
   const [lookupResult, setLookupResult] = useState<OrderRecord | null>(null);
   const [lookupError, setLookupError] = useState<string | null>(null);
   const [lookupLoading, setLookupLoading] = useState(false);
@@ -55,13 +63,13 @@ export function AccountPage({ onNavigate, onOpenAuth }: AccountPageProps) {
 
         <div className="flex flex-wrap items-center gap-3">
           {isAdmin && (
-            <button
-              type="button"
-              onClick={() => onNavigate('admin')}
+            <a
+              href="#admin"
+              onClick={(e) => handleAnchorClick(e, () => onNavigate('admin'))}
               className="px-5 py-2.5 bg-primary text-on-primary rounded-sm font-label text-label-sm uppercase tracking-widest hover:bg-primary-container transition-colors whitespace-nowrap"
             >
               Open Admin Dashboard
-            </button>
+            </a>
           )}
           {isAuthenticated ? (
             <button
@@ -93,7 +101,13 @@ export function AccountPage({ onNavigate, onOpenAuth }: AccountPageProps) {
             Your Order History
           </h2>
 
-          {!isAuthenticated ? (
+          {!authReady ? (
+            <div className="bg-surface-container-low border border-outline-variant/60 p-8">
+              <p className="font-body text-body-md text-on-surface-variant">
+                Restoring your client session...
+              </p>
+            </div>
+          ) : !isAuthenticated ? (
             <div className="bg-surface-container-low border border-outline-variant/60 p-8">
               <p className="font-body text-body-lg text-on-surface-variant mb-6">
                 Sign in to view orders placed under your account, manage your saved wishlist across sessions, and streamline checkout.
@@ -111,13 +125,13 @@ export function AccountPage({ onNavigate, onOpenAuth }: AccountPageProps) {
               <p className="font-body text-body-md text-on-surface-variant mb-5">
                 You have not placed any orders yet under <span className="text-on-surface">{user?.email}</span>.
               </p>
-              <button
-                type="button"
-                onClick={() => onNavigate('women')}
-                className="bg-primary text-on-primary px-6 py-3 rounded-sm font-label text-label-sm uppercase tracking-widest hover:bg-primary-container transition-colors"
+              <a
+                href="#women"
+                onClick={(e) => handleAnchorClick(e, () => onNavigate('women'))}
+                className="inline-block bg-primary text-on-primary px-6 py-3 rounded-sm font-label text-label-sm uppercase tracking-widest hover:bg-primary-container transition-colors"
               >
                 Explore Collections
-              </button>
+              </a>
             </div>
           ) : (
             <div className="flex flex-col gap-6">
@@ -215,9 +229,10 @@ export function AccountPage({ onNavigate, onOpenAuth }: AccountPageProps) {
               <input
                 type="email"
                 required
+                autoComplete="email"
                 value={lookupEmail}
                 onChange={(e) => setLookupEmail(e.target.value)}
-                placeholder="claire.dubois@atelier.com"
+                placeholder="name@domain.com"
                 className="w-full bg-surface-container-lowest border border-outline-variant rounded-sm px-4 py-2.5 font-body text-body-md text-on-surface focus:border-primary focus:outline-none"
               />
             </label>

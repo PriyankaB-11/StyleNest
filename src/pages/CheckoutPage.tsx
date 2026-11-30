@@ -18,12 +18,13 @@ export function CheckoutPage({
   onOpenAuth,
   onCompleteOrder,
 }: CheckoutPageProps) {
-  const { user, isAuthenticated, login, register, refreshProfile } = useAuth();
+  const { user, isAuthenticated, authReady, login, register, refreshProfile } = useAuth();
 
   const [authTab, setAuthTab] = useState<'register' | 'login'>('register');
   const [authName, setAuthName] = useState('');
   const [authEmail, setAuthEmail] = useState('');
   const [authPassword, setAuthPassword] = useState('');
+  const [showAuthPassword, setShowAuthPassword] = useState(false);
   const [authSubmitting, setAuthSubmitting] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
 
@@ -71,6 +72,7 @@ export function CheckoutPage({
         await login(authEmail.trim(), authPassword);
       }
       setAuthPassword('');
+      setShowAuthPassword(false);
     } catch (err) {
       setAuthError(
         err instanceof Error ? err.message : 'Unable to verify your account.',
@@ -141,13 +143,18 @@ export function CheckoutPage({
         <p className="font-body text-body-lg text-on-surface-variant mb-8">
           Add pieces to your bag before proceeding to checkout.
         </p>
-        <button
-          type="button"
-          onClick={() => onNavigate('women')}
-          className="bg-primary text-on-primary px-8 py-3.5 rounded-sm font-label text-label-md uppercase tracking-widest hover:bg-primary-container transition-colors"
+        <a
+          href="#women"
+          onClick={(e) => {
+            if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
+              e.preventDefault();
+              onNavigate('women');
+            }
+          }}
+          className="inline-flex items-center justify-center bg-primary text-on-primary px-8 py-3.5 rounded-sm font-label text-label-md uppercase tracking-widest hover:bg-primary-container transition-colors"
         >
           Explore Collection
-        </button>
+        </a>
       </div>
     );
   }
@@ -164,7 +171,16 @@ export function CheckoutPage({
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-14 items-start">
-        {!isAuthenticated ? (
+        {!authReady ? (
+          <section className="lg:col-span-7 py-10 text-center sm:text-left">
+            <p className="font-label text-label-sm uppercase tracking-widest text-secondary mb-2">
+              Checkout
+            </p>
+            <p className="font-body text-body-lg text-on-surface-variant">
+              Verifying your session...
+            </p>
+          </section>
+        ) : !isAuthenticated ? (
           <section className="lg:col-span-7 flex flex-col gap-6 sm:gap-8">
             <div>
               <p className="font-label text-label-sm uppercase tracking-widest text-secondary mb-2">
@@ -220,6 +236,7 @@ export function CheckoutPage({
                       type="text"
                       required
                       minLength={2}
+                      autoComplete="name"
                       placeholder="Claire Dubois"
                       value={authName}
                       onChange={(e) => setAuthName(e.target.value)}
@@ -235,6 +252,7 @@ export function CheckoutPage({
                   <input
                     type="email"
                     required
+                    autoComplete="email"
                     placeholder="name@domain.com"
                     value={authEmail}
                     onChange={(e) => setAuthEmail(e.target.value)}
@@ -246,15 +264,29 @@ export function CheckoutPage({
                   <span className="font-label text-label-md text-on-surface uppercase">
                     Password {authTab === 'register' ? '(Min 8 characters)' : ''}
                   </span>
-                  <input
-                    type="password"
-                    required
-                    minLength={authTab === 'register' ? 8 : 1}
-                    placeholder="••••••••"
-                    value={authPassword}
-                    onChange={(e) => setAuthPassword(e.target.value)}
-                    className="w-full bg-surface-container-lowest border border-outline-variant rounded-sm px-4 py-3 font-body text-body-md text-on-surface focus:border-primary focus:outline-none"
-                  />
+                  <div className="relative flex items-center">
+                    <input
+                      type={showAuthPassword ? 'text' : 'password'}
+                      required
+                      autoComplete={authTab === 'register' ? 'new-password' : 'current-password'}
+                      minLength={authTab === 'register' ? 8 : 1}
+                      placeholder="••••••••"
+                      value={authPassword}
+                      onChange={(e) => setAuthPassword(e.target.value)}
+                      className="w-full bg-surface-container-lowest border border-outline-variant rounded-sm pl-4 pr-12 py-3 font-body text-body-md text-on-surface focus:border-primary focus:outline-none"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowAuthPassword((prev) => !prev)}
+                      aria-label={showAuthPassword ? 'Hide password' : 'Show password'}
+                      aria-pressed={showAuthPassword}
+                      className="absolute right-2 w-10 h-10 inline-flex items-center justify-center text-on-surface-variant hover:text-on-surface"
+                    >
+                      <span className="material-symbols-outlined text-title-md" aria-hidden="true">
+                        {showAuthPassword ? 'visibility_off' : 'visibility'}
+                      </span>
+                    </button>
+                  </div>
                 </label>
 
                 {authError && (
@@ -321,6 +353,7 @@ export function CheckoutPage({
               <input
                 type="email"
                 required
+                autoComplete="email"
                 value={form.email}
                 onChange={(e) => setForm({ ...form, email: e.target.value })}
                 className="w-full bg-surface-container-lowest border border-outline-variant rounded-sm px-4 py-3 font-body text-body-md text-on-surface focus:border-primary focus:outline-none"
@@ -341,6 +374,7 @@ export function CheckoutPage({
                 <input
                   type="text"
                   required
+                  autoComplete="given-name"
                   value={form.firstName}
                   onChange={(e) => setForm({ ...form, firstName: e.target.value })}
                   className="w-full bg-surface-container-lowest border border-outline-variant rounded-sm px-4 py-3 font-body text-body-md text-on-surface focus:border-primary focus:outline-none"
@@ -353,6 +387,7 @@ export function CheckoutPage({
                 <input
                   type="text"
                   required
+                  autoComplete="family-name"
                   value={form.lastName}
                   onChange={(e) => setForm({ ...form, lastName: e.target.value })}
                   className="w-full bg-surface-container-lowest border border-outline-variant rounded-sm px-4 py-3 font-body text-body-md text-on-surface focus:border-primary focus:outline-none"
@@ -366,6 +401,7 @@ export function CheckoutPage({
               <input
                 type="text"
                 required
+                autoComplete="street-address"
                 value={form.street}
                 onChange={(e) => setForm({ ...form, street: e.target.value })}
                 className="w-full bg-surface-container-lowest border border-outline-variant rounded-sm px-4 py-3 font-body text-body-md text-on-surface focus:border-primary focus:outline-none"
@@ -379,6 +415,7 @@ export function CheckoutPage({
                 <input
                   type="text"
                   required
+                  autoComplete="address-level2"
                   value={form.city}
                   onChange={(e) => setForm({ ...form, city: e.target.value })}
                   className="w-full bg-surface-container-lowest border border-outline-variant rounded-sm px-4 py-3 font-body text-body-md text-on-surface focus:border-primary focus:outline-none"
@@ -391,6 +428,7 @@ export function CheckoutPage({
                 <input
                   type="text"
                   required
+                  autoComplete="address-level1"
                   value={form.state}
                   onChange={(e) => setForm({ ...form, state: e.target.value })}
                   className="w-full bg-surface-container-lowest border border-outline-variant rounded-sm px-4 py-3 font-body text-body-md text-on-surface focus:border-primary focus:outline-none"
@@ -403,6 +441,7 @@ export function CheckoutPage({
                 <input
                   type="text"
                   required
+                  autoComplete="postal-code"
                   value={form.postalCode}
                   onChange={(e) => setForm({ ...form, postalCode: e.target.value })}
                   className="w-full bg-surface-container-lowest border border-outline-variant rounded-sm px-4 py-3 font-body text-body-md text-on-surface focus:border-primary focus:outline-none"

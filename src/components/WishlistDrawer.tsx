@@ -75,13 +75,16 @@ export function WishlistDrawer({
             <div className="flex flex-col divide-y divide-outline-variant">
               {items.map((item) => (
                 <div key={item.id} className="py-5 flex gap-4">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onClose();
-                      onOpenProduct(item.id);
+                  <a
+                    href={`#product/${item.id}`}
+                    onClick={(e) => {
+                      if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
+                        e.preventDefault();
+                        onClose();
+                        onOpenProduct(item.id);
+                      }
                     }}
-                    className="w-20 aspect-[3/4] bg-surface-container-low shrink-0 overflow-hidden"
+                    className="w-20 aspect-[3/4] bg-surface-container-low shrink-0 overflow-hidden block"
                   >
                     <EditorialImage
                       src={item.image}
@@ -89,22 +92,25 @@ export function WishlistDrawer({
                       fallbackLabel={item.name}
                       className="w-full h-full object-cover"
                     />
-                  </button>
+                  </a>
                   <div className="flex-1 flex flex-col justify-between">
                     <div className="flex items-start justify-between gap-2">
                       <div>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            onClose();
-                            onOpenProduct(item.id);
+                        <a
+                          href={`#product/${item.id}`}
+                          onClick={(e) => {
+                            if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
+                              e.preventDefault();
+                              onClose();
+                              onOpenProduct(item.id);
+                            }
                           }}
-                          className="text-left hover:underline"
+                          className="inline-block text-left hover:underline"
                         >
                           <h3 className="font-title text-title-md text-on-surface">
                             {item.name}
                           </h3>
-                        </button>
+                        </a>
                         <p className="font-body text-body-sm text-on-surface-variant">
                           {item.subtitle}
                         </p>

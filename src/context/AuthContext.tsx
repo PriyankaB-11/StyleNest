@@ -2,6 +2,7 @@ import {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useState,
   type ReactNode,
 } from 'react';
@@ -12,6 +13,8 @@ interface AuthContextValue {
   user: UserProfile | null;
   token: string | null;
   orders: OrderRecord[];
+  hydratedWishlistIds: string[] | null;
+  authReady: boolean;
   isAuthenticated: boolean;
   isAdmin: boolean;
   login: (email: string, password: string) => Promise<{ wishlistIds: string[] }>;
@@ -28,6 +31,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<UserProfile | null>(null);
   const [token, setToken] = useState<string | null>(null);
   const [orders, setOrders] = useState<OrderRecord[]>([]);
+  const [hydratedWishlistIds, setHydratedWishlistIds] = useState<string[] | null>(null);
+  const [authReady, setAuthReady] = useState(false);
 
   const applySession = useCallback(
     (nextToken: string, nextUser: UserProfile, nextOrders: OrderRecord[] = []) => {
@@ -38,6 +43,31 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     },
     [],
   );
+
+  useEffect(() => {
+    let active = true;
+    api
+      .fetchMe()
+      .then((res) => {
+        if (!active) return;
+        setUser(res.user);
+        setOrders(res.orders || []);
+        setHydratedWishlistIds(res.wishlistIds || []);
+      })
+      .catch(() => {
+        if (!active) return;
+        setApiAuthToken(null);
+        setToken(null);
+        setUser(null);
+        setOrders([]);
+      })
+      .finally(() => {
+        if (active) setAuthReady(true);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const login = useCallback(
     async (email: string, password: string) => {
@@ -73,17 +103,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   const refreshProfile = useCallback(async () => {
-    if (!token) return;
     const res = await api.fetchMe();
     setUser(res.user);
     setOrders(res.orders || []);
-  }, [token]);
+  }, []);
 
   const logout = useCallback(() => {
     setApiAuthToken(null);
     setToken(null);
     setUser(null);
     setOrders([]);
+    setHydratedWishlistIds(null);
+    void api.logout().catch(() => {});
   }, []);
 
   return (
@@ -92,7 +123,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         user,
         token,
         orders,
-        isAuthenticated: Boolean(user && token),
+        hydratedWishlistIds,
+        authReady,
+        isAuthenticated: Boolean(user),
         isAdmin: user?.role === 'admin',
         login,
         register,

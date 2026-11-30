@@ -10,6 +10,8 @@ interface SearchResultsPageProps {
   onAddToBag: (product: Product) => void;
 }
 
+type PriceRange = 'all' | 'under-400' | '400-600' | 'over-600';
+
 export function SearchResultsPage({
   products,
   wishlistIds,
@@ -17,14 +19,18 @@ export function SearchResultsPage({
   onToggleWishlist,
   onAddToBag,
 }: SearchResultsPageProps) {
-  const [inputValue, setInputValue] = useState('Cashmere');
-  const [activeQuery, setActiveQuery] = useState('Cashmere');
+  const [inputValue, setInputValue] = useState('');
+  const [activeQuery, setActiveQuery] = useState('');
   const [deptFilter, setDeptFilter] = useState<'all' | 'women' | 'men'>('all');
+  const [priceRange, setPriceRange] = useState<PriceRange>('all');
 
   const matches = useMemo(() => {
     const q = activeQuery.trim().toLowerCase();
     return products.filter((p) => {
       if (deptFilter !== 'all' && p.department !== deptFilter) return false;
+      if (priceRange === 'under-400' && p.price >= 400) return false;
+      if (priceRange === '400-600' && (p.price < 400 || p.price > 600)) return false;
+      if (priceRange === 'over-600' && p.price <= 600) return false;
       if (!q) return true;
       return (
         p.name.toLowerCase().includes(q) ||
@@ -35,7 +41,7 @@ export function SearchResultsPage({
         p.collectionKicker.toLowerCase().includes(q)
       );
     });
-  }, [products, activeQuery, deptFilter]);
+  }, [products, activeQuery, deptFilter, priceRange]);
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
@@ -70,7 +76,7 @@ export function SearchResultsPage({
             <button
               type="submit"
               aria-label="Submit search"
-              className="text-on-surface hover:text-secondary transition-colors duration-150"
+              className="w-11 h-11 inline-flex items-center justify-center text-on-surface hover:text-secondary transition-colors duration-150"
             >
               <span className="material-symbols-outlined text-headline-sm" aria-hidden="true">
                 search
@@ -95,7 +101,7 @@ export function SearchResultsPage({
               )}
             </p>
 
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2.5">
               {(['all', 'women', 'men'] as const).map((dept) => {
                 const active = deptFilter === dept;
                 const label = dept === 'all' ? 'All' : dept === 'women' ? 'Women' : 'Men';
@@ -105,7 +111,7 @@ export function SearchResultsPage({
                     type="button"
                     onClick={() => setDeptFilter(dept)}
                     aria-pressed={active}
-                    className={`px-4 py-1.5 rounded-full font-label text-label-sm uppercase tracking-wider transition-colors ${
+                    className={`min-h-[40px] px-4 py-1.5 rounded-full font-label text-label-sm uppercase tracking-wider transition-colors ${
                       active
                         ? 'bg-primary text-on-primary'
                         : 'border border-outline-variant text-on-surface hover:border-primary'
@@ -115,6 +121,18 @@ export function SearchResultsPage({
                   </button>
                 );
               })}
+
+              <select
+                aria-label="Filter by price range"
+                value={priceRange}
+                onChange={(e) => setPriceRange(e.target.value as PriceRange)}
+                className="min-h-[40px] bg-surface-container-lowest border border-outline-variant rounded-sm py-1.5 pl-3 pr-7 font-body text-body-sm text-on-surface focus:border-primary focus:outline-none"
+              >
+                <option value="all">All Prices</option>
+                <option value="under-400">Under $400</option>
+                <option value="400-600">$400 – $600</option>
+                <option value="over-600">Over $600</option>
+              </select>
             </div>
           </div>
         </div>
@@ -136,6 +154,7 @@ export function SearchResultsPage({
                 setInputValue('');
                 setActiveQuery('');
                 setDeptFilter('all');
+                setPriceRange('all');
               }}
               className="bg-primary text-on-primary px-6 py-3 rounded-sm font-label text-label-sm uppercase tracking-widest hover:bg-primary-container transition-colors"
             >

@@ -35,13 +35,18 @@ export function ShoppingCartPage({
             Shopping Bag
           </h1>
         </div>
-        <button
-          type="button"
-          onClick={() => onNavigate('women')}
+        <a
+          href="#women"
+          onClick={(e) => {
+            if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
+              e.preventDefault();
+              onNavigate('women');
+            }
+          }}
           className="font-label text-label-md uppercase tracking-wider text-on-surface underline underline-offset-4 hover:text-secondary self-start sm:self-auto"
         >
           Continue Shopping
-        </button>
+        </a>
       </div>
 
       {items.length === 0 ? (
@@ -53,20 +58,30 @@ export function ShoppingCartPage({
             Explore our Autumn / Winter Atelier collections in tailored wool, cashmere, and mulberry silk.
           </p>
           <div className="flex flex-wrap items-center justify-center gap-4">
-            <button
-              type="button"
-              onClick={() => onNavigate('women')}
-              className="bg-primary text-on-primary px-7 py-3.5 rounded-sm font-label text-label-md uppercase tracking-widest hover:bg-primary-container transition-colors"
+            <a
+              href="#women"
+              onClick={(e) => {
+                if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
+                  e.preventDefault();
+                  onNavigate('women');
+                }
+              }}
+              className="inline-flex items-center justify-center bg-primary text-on-primary px-7 py-3.5 rounded-sm font-label text-label-md uppercase tracking-widest hover:bg-primary-container transition-colors"
             >
               Shop Women
-            </button>
-            <button
-              type="button"
-              onClick={() => onNavigate('men')}
-              className="border border-primary text-on-surface px-7 py-3.5 rounded-sm font-label text-label-md uppercase tracking-widest hover:bg-surface-container transition-colors"
+            </a>
+            <a
+              href="#men"
+              onClick={(e) => {
+                if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
+                  e.preventDefault();
+                  onNavigate('men');
+                }
+              }}
+              className="inline-flex items-center justify-center border border-primary text-on-surface px-7 py-3.5 rounded-sm font-label text-label-md uppercase tracking-widest hover:bg-surface-container transition-colors"
             >
               Shop Men
-            </button>
+            </a>
           </div>
         </div>
       ) : (
@@ -78,10 +93,15 @@ export function ShoppingCartPage({
                 key={`${item.productId}-${item.color}-${item.size}`}
                 className="py-5 sm:py-6 flex flex-row gap-4 sm:gap-6"
               >
-                <button
-                  type="button"
-                  onClick={() => onOpenProduct(item.productId)}
-                  className="w-24 sm:w-32 aspect-[3/4] bg-surface-container-low shrink-0 overflow-hidden"
+                <a
+                  href={`#product/${item.productId}`}
+                  onClick={(e) => {
+                    if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
+                      e.preventDefault();
+                      onOpenProduct(item.productId);
+                    }
+                  }}
+                  className="w-24 sm:w-32 aspect-[3/4] bg-surface-container-low shrink-0 overflow-hidden block"
                 >
                   <EditorialImage
                     src={item.image}
@@ -89,20 +109,25 @@ export function ShoppingCartPage({
                     fallbackLabel={item.name}
                     className="w-full h-full object-cover"
                   />
-                </button>
+                </a>
 
                 <div className="flex-1 min-w-0 flex flex-col justify-between gap-4">
                   <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-1.5 sm:gap-4">
                     <div className="min-w-0">
-                      <button
-                        type="button"
-                        onClick={() => onOpenProduct(item.productId)}
-                        className="text-left hover:underline"
+                      <a
+                        href={`#product/${item.productId}`}
+                        onClick={(e) => {
+                          if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
+                            e.preventDefault();
+                            onOpenProduct(item.productId);
+                          }
+                        }}
+                        className="inline-block text-left hover:underline"
                       >
                         <h2 className="font-headline text-headline-sm text-on-surface">
                           {item.name}
                         </h2>
-                      </button>
+                      </a>
                       <p className="font-body text-body-sm sm:text-body-md text-on-surface-variant mt-0.5 sm:mt-1">
                         {item.color} · Size {item.size}
                       </p>
@@ -189,15 +214,20 @@ export function ShoppingCartPage({
               </span>
             </div>
 
-            <button
-              type="button"
-              onClick={() => onNavigate('checkout')}
+            <a
+              href="#checkout"
+              onClick={(e) => {
+                if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
+                  e.preventDefault();
+                  onNavigate('checkout');
+                }
+              }}
               className="w-full inline-flex items-center justify-center bg-primary text-on-primary px-7 py-3.5 rounded-sm font-label text-label-md uppercase tracking-widest hover:bg-primary-container transition-colors duration-150 whitespace-nowrap"
             >
               {isAuthenticated
                 ? 'Proceed to Checkout'
                 : 'Sign Up / Sign In to Checkout'}
-            </button>
+            </a>
             <p className="font-body text-body-sm text-on-surface-variant text-center mt-4">
               {isAuthenticated
                 ? 'Complimentary gift packaging and 30-day returns included.'

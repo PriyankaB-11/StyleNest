@@ -12,6 +12,7 @@ interface CollectionPageProps {
 }
 
 type SortOption = 'featured' | 'price-asc' | 'price-desc' | 'newest';
+type PriceRange = 'all' | 'under-400' | '400-600' | 'over-600';
 
 const DEPARTMENT_CONFIG: Record<
   Department,
@@ -59,6 +60,7 @@ export function CollectionPage({
   onAddToBag,
 }: CollectionPageProps) {
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
+  const [priceRange, setPriceRange] = useState<PriceRange>('all');
   const [sortBy, setSortBy] = useState<SortOption>('featured');
 
   const config = DEPARTMENT_CONFIG[department];
@@ -66,8 +68,11 @@ export function CollectionPage({
   const items = useMemo(() => {
     const deptItems = products.filter((p) => {
       if (p.department !== department) return false;
-      if (selectedCategory === 'all') return true;
-      return p.category === selectedCategory;
+      if (selectedCategory !== 'all' && p.category !== selectedCategory) return false;
+      if (priceRange === 'under-400' && p.price >= 400) return false;
+      if (priceRange === '400-600' && (p.price < 400 || p.price > 600)) return false;
+      if (priceRange === 'over-600' && p.price <= 600) return false;
+      return true;
     });
 
     const sorted = [...deptItems];
@@ -79,7 +84,7 @@ export function CollectionPage({
       sorted.sort((a, b) => Number(Boolean(b.isNewArrival)) - Number(Boolean(a.isNewArrival)));
     }
     return sorted;
-  }, [products, department, selectedCategory, sortBy]);
+  }, [products, department, selectedCategory, priceRange, sortBy]);
 
   return (
     <div>
@@ -103,9 +108,9 @@ export function CollectionPage({
         </div>
       </section>
 
-      {/* Category Filters & Sort Bar */}
+      {/* Category Filters, Price Range & Sort Bar */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 sm:pt-8 pb-5 sm:pb-6">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-outline-variant/60 pb-5 sm:pb-6">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-outline-variant/60 pb-5 sm:pb-6">
           <div
             className="flex flex-nowrap sm:flex-wrap items-center gap-2 sm:gap-2.5 overflow-x-auto pb-1 sm:pb-0 -mx-4 px-4 sm:mx-0 sm:px-0"
             role="group"
@@ -119,7 +124,7 @@ export function CollectionPage({
                   type="button"
                   onClick={() => setSelectedCategory(filter.key)}
                   aria-pressed={active}
-                  className={`px-4 sm:px-5 py-2 rounded-full font-label text-label-sm uppercase tracking-wider transition-colors duration-150 whitespace-nowrap shrink-0 ${
+                  className={`min-h-[42px] px-4 sm:px-5 py-2 rounded-full font-label text-label-sm uppercase tracking-wider transition-colors duration-150 whitespace-nowrap shrink-0 ${
                     active
                       ? 'bg-primary text-on-primary'
                       : 'bg-transparent text-on-surface border border-outline-variant hover:border-primary'
@@ -131,24 +136,46 @@ export function CollectionPage({
             })}
           </div>
 
-          <div className="flex items-center justify-between sm:justify-start gap-3">
-            <label
-              htmlFor="sort-select"
-              className="font-label text-label-sm uppercase tracking-wider text-on-surface-variant shrink-0"
-            >
-              Sort:
-            </label>
-            <select
-              id="sort-select"
-              value={sortBy}
-              onChange={(e) => setSortBy(e.target.value as SortOption)}
-              className="flex-1 sm:flex-initial bg-surface-container-lowest border border-outline-variant rounded-sm py-2 pl-3 pr-8 font-body text-body-md text-on-surface focus:border-primary focus:outline-none"
-            >
-              <option value="featured">Featured</option>
-              <option value="price-asc">Price: Low to High</option>
-              <option value="price-desc">Price: High to Low</option>
-              <option value="newest">Newest Arrivals</option>
-            </select>
+          <div className="flex flex-wrap items-center justify-between sm:justify-end gap-3">
+            <div className="flex items-center gap-2">
+              <label
+                htmlFor="price-filter-select"
+                className="font-label text-label-sm uppercase tracking-wider text-on-surface-variant shrink-0"
+              >
+                Price:
+              </label>
+              <select
+                id="price-filter-select"
+                value={priceRange}
+                onChange={(e) => setPriceRange(e.target.value as PriceRange)}
+                className="min-h-[40px] bg-surface-container-lowest border border-outline-variant rounded-sm py-2 pl-3 pr-8 font-body text-body-md text-on-surface focus:border-primary focus:outline-none"
+              >
+                <option value="all">All Prices</option>
+                <option value="under-400">Under $400</option>
+                <option value="400-600">$400 – $600</option>
+                <option value="over-600">Over $600</option>
+              </select>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <label
+                htmlFor="sort-select"
+                className="font-label text-label-sm uppercase tracking-wider text-on-surface-variant shrink-0"
+              >
+                Sort:
+              </label>
+              <select
+                id="sort-select"
+                value={sortBy}
+                onChange={(e) => setSortBy(e.target.value as SortOption)}
+                className="min-h-[40px] bg-surface-container-lowest border border-outline-variant rounded-sm py-2 pl-3 pr-8 font-body text-body-md text-on-surface focus:border-primary focus:outline-none"
+              >
+                <option value="featured">Featured</option>
+                <option value="price-asc">Price: Low to High</option>
+                <option value="price-desc">Price: High to Low</option>
+                <option value="newest">Newest Arrivals</option>
+              </select>
+            </div>
           </div>
         </div>
       </section>
@@ -162,7 +189,10 @@ export function CollectionPage({
             </p>
             <button
               type="button"
-              onClick={() => setSelectedCategory('all')}
+              onClick={() => {
+                setSelectedCategory('all');
+                setPriceRange('all');
+              }}
               className="mt-4 bg-primary text-on-primary px-6 py-2.5 rounded-sm font-label text-label-sm uppercase tracking-widest"
             >
               View All Pieces

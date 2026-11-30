@@ -4,11 +4,13 @@ import path from 'node:path';
 import dotenv from 'dotenv';
 import express, { type Request, type Response } from 'express';
 import {
+  clearSessionCookie,
   constantTimeEqual,
   hashPassword,
   optionalAuth,
   requireAdmin,
   requireAuth,
+  setSessionCookie,
   signAuthToken,
   toPublicUser,
   verifyPassword,
@@ -30,11 +32,26 @@ const db = new StoreDatabase();
 const app = express();
 const PORT = Number(process.env.PORT) || 3000;
 
+app.disable('x-powered-by');
+app.set('trust proxy', 1);
 app.use(express.json({ limit: '1mb' }));
 
 app.use((_req, res, next) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+  const isDev = process.env.NODE_ENV !== 'production';
+  const scriptSrc = isDev ? "'self' 'unsafe-inline' 'unsafe-eval'" : "'self' 'unsafe-inline'";
+  const frameAncestors = process.env.VERCEL
+    ? "'self'"
+    : "'self' https://aistudio.google.com https://*.google.com https://*.usercontent.goog";
+  if (process.env.VERCEL) {
+    res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+  }
+  res.setHeader(
+    'Content-Security-Policy',
+    `default-src 'self'; script-src ${scriptSrc}; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; connect-src 'self' https://*.supabase.co; frame-ancestors ${frameAncestors};`,
+  );
   next();
 });
 
@@ -355,6 +372,7 @@ app.post('/api/auth/register', async (req: Request, res: Response) => {
 
     const publicUser = toPublicUser(user);
     const token = signAuthToken(publicUser);
+    setSessionCookie(req, res, token);
     res.status(201).json({ token, user: publicUser });
   } catch (err) {
     if (err instanceof Error && err.message === 'EMAIL_EXISTS') {
@@ -373,8 +391,12 @@ app.post('/api/auth/login', async (req: Request, res: Response) => {
       typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
     const password = typeof req.body?.password === 'string' ? req.body.password : '';
 
-    if (!EMAIL_RE.test(email) || !password) {
+    if (!email || !password) {
       res.status(400).json({ error: 'Email and password are required.' });
+      return;
+    }
+    if (!EMAIL_RE.test(email)) {
+      res.status(400).json({ error: 'Please enter a valid email address.' });
       return;
     }
 
@@ -415,6 +437,7 @@ app.post('/api/auth/login', async (req: Request, res: Response) => {
 
     const publicUser = toPublicUser(user);
     const token = signAuthToken(publicUser);
+    setSessionCookie(req, res, token);
     const orders = await db.listOrdersForUser(user.id);
     const wishlistIds = await db.getWishlist(user.id);
 
@@ -423,6 +446,12 @@ app.post('/api/auth/login', async (req: Request, res: Response) => {
     console.error('POST /api/auth/login error:', err);
     res.status(500).json({ error: 'Unable to sign in.' });
   }
+});
+
+// Logout (Clear HttpOnly session cookie)
+app.post('/api/auth/logout', (req: Request, res: Response) => {
+  clearSessionCookie(req, res);
+  res.json({ ok: true });
 });
 
 // Authenticated User Profile, Orders & Wishlist
@@ -547,6 +576,7 @@ app.post('/api/admin/claim', async (req: Request, res: Response) => {
 
     const publicUser = toPublicUser(adminUser);
     const token = signAuthToken(publicUser);
+    setSessionCookie(req, res, token);
     res.status(201).json({ token, user: publicUser });
   } catch (err) {
     console.error('POST /api/admin/claim error:', err);
@@ -576,6 +606,7 @@ app.post('/api/admin/login', async (req: Request, res: Response) => {
         createdAt: new Date().toISOString(),
       };
       const token = signAuthToken(publicUser);
+      setSessionCookie(req, res, token);
       res.json({ token, user: publicUser });
       return;
     }
@@ -585,6 +616,7 @@ app.post('/api/admin/login', async (req: Request, res: Response) => {
       if (user && user.role === 'admin' && verifyPassword(password, user.passwordHash)) {
         const publicUser = toPublicUser(user);
         const token = signAuthToken(publicUser);
+        setSessionCookie(req, res, token);
         res.json({ token, user: publicUser });
         return;
       }

@@ -50,12 +50,13 @@ export function AdminDashboardPage({
   onNavigate,
   onCatalogMutated,
 }: AdminDashboardPageProps) {
-  const { isAdmin, user, adminLogin, claimAdmin, logout } = useAuth();
+  const { isAdmin, user, authReady, adminLogin, claimAdmin, logout } = useAuth();
 
   const [bootstrap, setBootstrap] = useState<AdminBootstrapStatus | null>(null);
-  const [authEmail, setAuthEmail] = useState('priyankab1107@gmail.com');
-  const [authName, setAuthName] = useState('StyleNest Atelier Owner');
+  const [authEmail, setAuthEmail] = useState('');
+  const [authName, setAuthName] = useState('');
   const [authPassword, setAuthPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
   const [authSubmitting, setAuthSubmitting] = useState(false);
 
@@ -135,6 +136,7 @@ export function AdminDashboardPage({
         await adminLogin(authEmail, authPassword);
       }
       setAuthPassword('');
+      setShowPassword(false);
     } catch (err) {
       setAuthError(err instanceof Error ? err.message : 'Admin authentication failed.');
     } finally {
@@ -262,6 +264,19 @@ export function AdminDashboardPage({
     return orders.filter((o) => o.status === orderStatusFilter);
   }, [orders, orderStatusFilter]);
 
+  if (!authReady) {
+    return (
+      <div className="max-w-md mx-auto w-full px-4 py-14 md:py-24 text-center">
+        <p className="font-label text-label-sm uppercase tracking-widest text-secondary mb-2">
+          StyleNest Operations
+        </p>
+        <p className="font-body text-body-md text-on-surface-variant">
+          Verifying administrator session...
+        </p>
+      </div>
+    );
+  }
+
   if (!isAdmin) {
     const isFirstRunClaim =
       bootstrap && !bootstrap.envPasscodeConfigured && !bootstrap.adminClaimed;
@@ -299,6 +314,8 @@ export function AdminDashboardPage({
                 <input
                   type="text"
                   required
+                  autoComplete="name"
+                  placeholder="Atelier Administrator"
                   value={authName}
                   onChange={(e) => setAuthName(e.target.value)}
                   className="w-full bg-surface-container-lowest border border-outline-variant rounded-sm px-4 py-2.5 font-body text-body-md text-on-surface focus:border-primary focus:outline-none"
@@ -314,6 +331,8 @@ export function AdminDashboardPage({
                 <input
                   type="email"
                   required
+                  autoComplete="email"
+                  placeholder="admin@stylenest.com"
                   value={authEmail}
                   onChange={(e) => setAuthEmail(e.target.value)}
                   className="w-full bg-surface-container-lowest border border-outline-variant rounded-sm px-4 py-2.5 font-body text-body-md text-on-surface focus:border-primary focus:outline-none"
@@ -325,17 +344,31 @@ export function AdminDashboardPage({
               <span className="font-label text-label-sm uppercase tracking-wider text-on-surface">
                 {bootstrap?.envPasscodeConfigured ? 'Admin Passcode' : 'Password'}
               </span>
-              <input
-                type="password"
-                required
-                minLength={bootstrap?.envPasscodeConfigured ? 1 : 8}
-                value={authPassword}
-                onChange={(e) => setAuthPassword(e.target.value)}
-                placeholder={
-                  isFirstRunClaim ? 'Choose password (8+ characters)' : 'Enter password'
-                }
-                className="w-full bg-surface-container-lowest border border-outline-variant rounded-sm px-4 py-2.5 font-body text-body-md text-on-surface focus:border-primary focus:outline-none"
-              />
+              <div className="relative flex items-center">
+                <input
+                  type={showPassword ? 'text' : 'password'}
+                  required
+                  autoComplete={isFirstRunClaim ? 'new-password' : 'current-password'}
+                  minLength={bootstrap?.envPasscodeConfigured ? 1 : 8}
+                  value={authPassword}
+                  onChange={(e) => setAuthPassword(e.target.value)}
+                  placeholder={
+                    isFirstRunClaim ? 'Choose password (8+ characters)' : 'Enter password'
+                  }
+                  className="w-full bg-surface-container-lowest border border-outline-variant rounded-sm pl-4 pr-11 py-2.5 font-body text-body-md text-on-surface focus:border-primary focus:outline-none"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((prev) => !prev)}
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  aria-pressed={showPassword}
+                  className="absolute right-1.5 w-9 h-9 inline-flex items-center justify-center text-on-surface-variant hover:text-on-surface"
+                >
+                  <span className="material-symbols-outlined text-title-md" aria-hidden="true">
+                    {showPassword ? 'visibility_off' : 'visibility'}
+                  </span>
+                </button>
+              </div>
             </label>
 
             <button
@@ -351,13 +384,18 @@ export function AdminDashboardPage({
             </button>
           </form>
 
-          <button
-            type="button"
-            onClick={() => onNavigate('home')}
-            className="mt-5 w-full text-center font-label text-label-sm uppercase tracking-wider text-on-surface-variant hover:text-on-surface underline underline-offset-4"
+          <a
+            href="#home"
+            onClick={(e) => {
+              if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
+                e.preventDefault();
+                onNavigate('home');
+              }
+            }}
+            className="mt-5 block w-full py-2 text-center font-label text-label-sm uppercase tracking-wider text-on-surface-variant hover:text-on-surface underline underline-offset-4"
           >
             Return to Storefront
-          </button>
+          </a>
         </div>
       </div>
     );
@@ -445,16 +483,21 @@ export function AdminDashboardPage({
             );
           })}
 
-          <button
-            type="button"
-            onClick={() => onNavigate('home')}
+          <a
+            href="#home"
+            onClick={(e) => {
+              if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
+                e.preventDefault();
+                onNavigate('home');
+              }
+            }}
             className="inline-flex items-center gap-3 px-4 py-2.5 text-left font-label text-label-md uppercase tracking-wider text-secondary hover:bg-surface-container-low transition-colors whitespace-nowrap shrink-0 lg:mt-4"
           >
             <span className="material-symbols-outlined text-title-md" aria-hidden="true">
               storefront
             </span>
             <span>View Storefront</span>
-          </button>
+          </a>
         </aside>
 
         {/* Main Admin Content */}

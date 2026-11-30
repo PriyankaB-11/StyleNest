@@ -13,6 +13,7 @@ export function AuthModal({ open, onClose, onAuthSuccess }: AuthModalProps) {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -31,6 +32,7 @@ export function AuthModal({ open, onClose, onAuthSuccess }: AuthModalProps) {
         onAuthSuccess?.();
       }
       setPassword('');
+      setShowPassword(false);
       onClose();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Authentication failed.');
@@ -64,7 +66,7 @@ export function AuthModal({ open, onClose, onAuthSuccess }: AuthModalProps) {
             type="button"
             onClick={onClose}
             aria-label="Close modal"
-            className="w-9 h-9 inline-flex items-center justify-center text-on-surface hover:text-secondary"
+            className="w-10 h-10 inline-flex items-center justify-center text-on-surface hover:text-secondary"
           >
             <span className="material-symbols-outlined text-title-lg" aria-hidden="true">
               close
@@ -79,7 +81,7 @@ export function AuthModal({ open, onClose, onAuthSuccess }: AuthModalProps) {
               setMode('login');
               setError(null);
             }}
-            className={`py-2 font-label text-label-sm uppercase tracking-wider transition-colors ${
+            className={`py-2.5 font-label text-label-sm uppercase tracking-wider transition-colors ${
               mode === 'login'
                 ? 'bg-primary text-on-primary'
                 : 'text-on-surface-variant hover:text-on-surface'
@@ -93,7 +95,7 @@ export function AuthModal({ open, onClose, onAuthSuccess }: AuthModalProps) {
               setMode('register');
               setError(null);
             }}
-            className={`py-2 font-label text-label-sm uppercase tracking-wider transition-colors ${
+            className={`py-2.5 font-label text-label-sm uppercase tracking-wider transition-colors ${
               mode === 'register'
                 ? 'bg-primary text-on-primary'
                 : 'text-on-surface-variant hover:text-on-surface'
@@ -121,6 +123,7 @@ export function AuthModal({ open, onClose, onAuthSuccess }: AuthModalProps) {
               <input
                 type="text"
                 required
+                autoComplete="name"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="Claire Dubois"
@@ -136,9 +139,10 @@ export function AuthModal({ open, onClose, onAuthSuccess }: AuthModalProps) {
             <input
               type="email"
               required
+              autoComplete="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="claire@atelier.com"
+              placeholder="name@domain.com"
               className="w-full bg-surface-container-lowest border border-outline-variant rounded-sm px-4 py-2.5 font-body text-body-md text-on-surface focus:border-primary focus:outline-none"
             />
           </label>
@@ -147,15 +151,29 @@ export function AuthModal({ open, onClose, onAuthSuccess }: AuthModalProps) {
             <span className="font-label text-label-sm uppercase tracking-wider text-on-surface">
               Password
             </span>
-            <input
-              type="password"
-              required
-              minLength={8}
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="Minimum 8 characters"
-              className="w-full bg-surface-container-lowest border border-outline-variant rounded-sm px-4 py-2.5 font-body text-body-md text-on-surface focus:border-primary focus:outline-none"
-            />
+            <div className="relative">
+              <input
+                type={showPassword ? 'text' : 'password'}
+                required
+                minLength={8}
+                autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="Minimum 8 characters"
+                className="w-full bg-surface-container-lowest border border-outline-variant rounded-sm pl-4 pr-11 py-2.5 font-body text-body-md text-on-surface focus:border-primary focus:outline-none"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword((prev) => !prev)}
+                aria-label={showPassword ? 'Hide password' : 'Show password'}
+                aria-pressed={showPassword}
+                className="absolute inset-y-0 right-0 px-3 inline-flex items-center justify-center text-on-surface-variant hover:text-on-surface"
+              >
+                <span className="material-symbols-outlined text-title-md" aria-hidden="true">
+                  {showPassword ? 'visibility_off' : 'visibility'}
+                </span>
+              </button>
+            </div>
           </label>
 
           <button

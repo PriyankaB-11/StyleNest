@@ -120,20 +120,30 @@ export function OrderConfirmationPage({
       </section>
 
       <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
-        <button
-          type="button"
-          onClick={() => onNavigate('home')}
+        <a
+          href="#home"
+          onClick={(e) => {
+            if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
+              e.preventDefault();
+              onNavigate('home');
+            }
+          }}
           className="inline-flex items-center justify-center bg-primary text-on-primary px-8 py-3.5 rounded-sm font-label text-label-md uppercase tracking-widest hover:bg-primary-container transition-colors duration-150 whitespace-nowrap"
         >
           Continue Shopping
-        </button>
-        <button
-          type="button"
-          onClick={() => onNavigate('women')}
+        </a>
+        <a
+          href="#women"
+          onClick={(e) => {
+            if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
+              e.preventDefault();
+              onNavigate('women');
+            }
+          }}
           className="inline-flex items-center justify-center bg-transparent text-on-surface border border-primary px-8 py-3.5 rounded-sm font-label text-label-md uppercase tracking-widest hover:bg-surface-container-low transition-colors duration-150 whitespace-nowrap"
         >
           Explore New Arrivals
-        </button>
+        </a>
       </div>
     </div>
   );
