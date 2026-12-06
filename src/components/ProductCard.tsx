@@ -1,4 +1,4 @@
-import { type MouseEvent, useState } from 'react';
+import { type MouseEvent, useEffect, useRef, useState } from 'react';
 import { formatCurrency } from '../data/catalog';
 import { Product } from '../types/store';
 import { EditorialImage } from './EditorialImage';
@@ -23,11 +23,25 @@ export function ProductCard({
   onAddToBag,
 }: ProductCardProps) {
   const [justAdded, setJustAdded] = useState(false);
+  const timerRef = useRef<number | null>(null);
+  const isOutOfStock = product.stock === 0;
+
+  useEffect(() => {
+    return () => {
+      if (timerRef.current !== null) {
+        window.clearTimeout(timerRef.current);
+      }
+    };
+  }, []);
 
   const handleAdd = () => {
+    if (isOutOfStock) return;
     onAddToBag(product);
     setJustAdded(true);
-    window.setTimeout(() => setJustAdded(false), 1200);
+    if (timerRef.current !== null) {
+      window.clearTimeout(timerRef.current);
+    }
+    timerRef.current = window.setTimeout(() => setJustAdded(false), 1200);
   };
 
   const handleOpen = (e: MouseEvent<HTMLAnchorElement>) => {
@@ -106,9 +120,12 @@ export function ProductCard({
         <button
           type="button"
           onClick={handleAdd}
-          className="w-full min-h-[44px] py-2.5 px-2 bg-transparent border border-outline-variant text-on-surface font-label text-label-sm uppercase tracking-wider sm:tracking-widest hover:bg-primary hover:text-on-primary hover:border-primary transition-colors duration-150 whitespace-nowrap"
+          disabled={isOutOfStock}
+          className="w-full min-h-[44px] py-2.5 px-2 bg-transparent border border-outline-variant text-on-surface font-label text-label-sm uppercase tracking-wider sm:tracking-widest hover:bg-primary hover:text-on-primary hover:border-primary transition-colors duration-150 whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-transparent disabled:hover:text-on-surface disabled:hover:border-outline-variant"
         >
-          <span>{justAdded ? 'Added to Bag' : 'Add to Bag'}</span>
+          <span>
+            {isOutOfStock ? 'Out of Stock' : justAdded ? 'Added to Bag' : 'Add to Bag'}
+          </span>
         </button>
       </footer>
     </article>

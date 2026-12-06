@@ -178,7 +178,12 @@ function extractAuthToken(
   return null;
 }
 
-function hasValidCookieCsrf(req: Request): boolean {
+export function hasSessionCookie(req: Request): boolean {
+  const cookies = parseCookies(req.headers.cookie);
+  return Boolean(cookies[SESSION_COOKIE_NAME]?.trim());
+}
+
+export function hasValidCookieCsrf(req: Request): boolean {
   if (['GET', 'HEAD', 'OPTIONS'].includes(req.method.toUpperCase())) {
     return true;
   }

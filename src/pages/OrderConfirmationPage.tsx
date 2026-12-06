@@ -3,7 +3,7 @@ import { OrderReceipt, PageRoute } from '../types/store';
 import { EditorialImage } from '../components/EditorialImage';
 
 interface OrderConfirmationPageProps {
-  receipt: OrderReceipt;
+  receipt: OrderReceipt | null;
   onNavigate: (route: PageRoute) => void;
 }
 
@@ -11,6 +11,48 @@ export function OrderConfirmationPage({
   receipt,
   onNavigate,
 }: OrderConfirmationPageProps) {
+  if (!receipt) {
+    return (
+      <div className="max-w-2xl mx-auto w-full px-4 sm:px-6 py-16 md:py-24 text-center">
+        <p className="font-label text-label-sm uppercase tracking-widest text-secondary mb-2">
+          Order Confirmation
+        </p>
+        <h1 className="font-display text-display-md-mobile md:text-display-md text-on-surface mb-4">
+          No Recent Order Receipt
+        </h1>
+        <p className="font-body text-body-lg text-on-surface-variant text-pretty mb-8">
+          Complete a purchase to view your atelier order dossier here, or inspect an existing shipment from your account portal.
+        </p>
+        <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
+          <a
+            href="#account"
+            onClick={(e) => {
+              if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
+                e.preventDefault();
+                onNavigate('account');
+              }
+            }}
+            className="inline-flex items-center justify-center bg-primary text-on-primary px-8 py-3.5 rounded-sm font-label text-label-md uppercase tracking-widest hover:bg-primary-container transition-colors whitespace-nowrap"
+          >
+            Track an Order
+          </a>
+          <a
+            href="#women"
+            onClick={(e) => {
+              if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
+                e.preventDefault();
+                onNavigate('women');
+              }
+            }}
+            className="inline-flex items-center justify-center bg-transparent text-on-surface border border-primary px-8 py-3.5 rounded-sm font-label text-label-md uppercase tracking-widest hover:bg-surface-container-low transition-colors whitespace-nowrap"
+          >
+            Explore Collections
+          </a>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="max-w-3xl mx-auto w-full px-4 sm:px-6 py-12 md:py-20">
       <div className="text-center mb-12">

@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { INITIAL_CART_ITEMS, PRODUCTS } from './data/catalog';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { PRODUCTS } from './data/catalog';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { api } from './lib/api';
 import { CartItem, OrderReceipt, PageRoute, Product } from './types/store';
@@ -19,25 +19,6 @@ import { AccountPage } from './pages/AccountPage';
 import { AdminDashboardPage } from './pages/AdminDashboardPage';
 import { LegalPage } from './pages/LegalPage';
 import { AtelierInfoPage } from './pages/AtelierInfoPage';
-
-const DEFAULT_RECEIPT: OrderReceipt = {
-  orderNumber: '#SN-2026-8492',
-  dateLabel: 'November 24, 2026',
-  estimatedDelivery: 'November 27 – November 28, 2026',
-  shipping: {
-    email: 'claire.dubois@atelier.com',
-    firstName: 'Claire',
-    lastName: 'Dubois',
-    street: '418 Broome Street, Apt 4B',
-    city: 'New York',
-    state: 'NY',
-    postalCode: '10013',
-  },
-  items: INITIAL_CART_ITEMS,
-  subtotal: 1175,
-  shippingFee: 0,
-  total: 1175,
-};
 
 const STATIC_ROUTES = new Set<PageRoute>([
   'home',
@@ -106,7 +87,7 @@ function healCartItems(items: CartItem[]): CartItem[] {
 }
 
 function AppContent() {
-  const { isAuthenticated, hydratedWishlistIds } = useAuth();
+  const { isAuthenticated, hydratedWishlistIds, logoutVersion } = useAuth();
   const [products, setProducts] = useState<Product[]>(PRODUCTS);
   const initial = parseAppRoute(PRODUCTS);
   const [route, setRoute] = useState<PageRoute>(initial.route);
@@ -114,6 +95,7 @@ function AppContent() {
   const [wishlistOpen, setWishlistOpen] = useState(false);
   const [sizeGuideOpen, setSizeGuideOpen] = useState(false);
   const [authModalOpen, setAuthModalOpen] = useState(false);
+  const scrollTimerRef = useRef<number | null>(null);
 
   const [cart, setCart] = useState<CartItem[]>(() => {
     try {
@@ -141,7 +123,7 @@ function AppContent() {
     return [];
   });
 
-  const [lastReceipt, setLastReceipt] = useState<OrderReceipt>(() => {
+  const [lastReceipt, setLastReceipt] = useState<OrderReceipt | null>(() => {
     try {
       const saved = window.localStorage.getItem('stylenest_receipt_v1');
       if (saved) {
@@ -156,7 +138,7 @@ function AppContent() {
     } catch {
       // ignore storage errors
     }
-    return DEFAULT_RECEIPT;
+    return null;
   });
 
   const loadProducts = useCallback(async () => {
@@ -184,6 +166,14 @@ function AppContent() {
   }, [loadProducts]);
 
   useEffect(() => {
+    return () => {
+      if (scrollTimerRef.current !== null) {
+        window.clearTimeout(scrollTimerRef.current);
+      }
+    };
+  }, []);
+
+  useEffect(() => {
     try {
       window.localStorage.setItem('stylenest_cart_v1', JSON.stringify(cart));
     } catch {
@@ -201,16 +191,38 @@ function AppContent() {
 
   useEffect(() => {
     try {
-      window.localStorage.setItem('stylenest_receipt_v1', JSON.stringify(lastReceipt));
+      if (lastReceipt) {
+        window.localStorage.setItem('stylenest_receipt_v1', JSON.stringify(lastReceipt));
+      } else {
+        window.localStorage.removeItem('stylenest_receipt_v1');
+      }
     } catch {
       // ignore
     }
   }, [lastReceipt]);
 
   useEffect(() => {
-    if (!hydratedWishlistIds || hydratedWishlistIds.length === 0) return;
-    setWishlistIds((prev) => Array.from(new Set([...prev, ...hydratedWishlistIds])));
-  }, [hydratedWishlistIds]);
+    if (logoutVersion === 0) return;
+    setWishlistIds([]);
+    setLastReceipt(null);
+    try {
+      window.localStorage.removeItem('stylenest_wishlist_v1');
+      window.localStorage.removeItem('stylenest_receipt_v1');
+    } catch {
+      // ignore
+    }
+  }, [logoutVersion]);
+
+  useEffect(() => {
+    if (hydratedWishlistIds === null) return;
+    setWishlistIds((prev) => {
+      const merged = Array.from(new Set([...prev, ...hydratedWishlistIds]));
+      if (isAuthenticated && merged.length !== hydratedWishlistIds.length) {
+        void api.syncWishlist(merged).catch(() => {});
+      }
+      return merged;
+    });
+  }, [hydratedWishlistIds, isAuthenticated]);
 
   useEffect(() => {
     const syncRoute = () => {
@@ -218,7 +230,10 @@ function AppContent() {
       setRoute(next.route);
       setSelectedProductId(next.productId);
       if (next.sectionId) {
-        window.setTimeout(() => {
+        if (scrollTimerRef.current !== null) {
+          window.clearTimeout(scrollTimerRef.current);
+        }
+        scrollTimerRef.current = window.setTimeout(() => {
           const el = document.getElementById(next.sectionId!);
           if (el) el.scrollIntoView({ behavior: 'smooth' });
         }, 60);
@@ -248,7 +263,10 @@ function AppContent() {
     }
 
     if (nextRoute === 'home' && sectionId) {
-      window.setTimeout(() => {
+      if (scrollTimerRef.current !== null) {
+        window.clearTimeout(scrollTimerRef.current);
+      }
+      scrollTimerRef.current = window.setTimeout(() => {
         const el = document.getElementById(sectionId);
         if (el) {
           el.scrollIntoView({ behavior: 'smooth' });
@@ -304,11 +322,23 @@ function AppContent() {
       product: Product,
       options?: { color?: string; size?: string; quantity?: number },
     ) => {
+      if (product.stock === 0) return;
       const color = options?.color || product.colors[0]?.name || product.subtitle;
-      const size = options?.size || product.defaultSize;
-      const quantity = options?.quantity ?? 1;
+      const firstAvailableSize =
+        product.sizes.find((s) => s.available)?.label || product.defaultSize;
+      const size = options?.size || firstAvailableSize;
+      const quantity = Math.max(1, options?.quantity ?? 1);
+      const maxAllowed =
+        typeof product.stock === 'number' ? Math.min(20, product.stock) : 20;
 
       setCart((prev) => {
+        const totalForProduct = prev
+          .filter((item) => item.productId === product.id)
+          .reduce((sum, item) => sum + item.quantity, 0);
+        const remainingRoom = Math.max(0, maxAllowed - totalForProduct);
+        if (remainingRoom <= 0) return prev;
+        const addQty = Math.min(quantity, remainingRoom);
+
         const idx = prev.findIndex(
           (item) =>
             item.productId === product.id &&
@@ -317,7 +347,7 @@ function AppContent() {
         );
         if (idx >= 0) {
           return prev.map((item, i) =>
-            i === idx ? { ...item, quantity: item.quantity + quantity } : item,
+            i === idx ? { ...item, quantity: item.quantity + addQty } : item,
           );
         }
         return [
@@ -328,7 +358,7 @@ function AppContent() {
             color,
             size,
             price: product.price,
-            quantity,
+            quantity: addQty,
             image: product.image,
           },
         ];
@@ -339,6 +369,9 @@ function AppContent() {
 
   const updateCartQuantity = useCallback(
     (productId: string, color: string, size: string, delta: number) => {
+      const prod = products.find((p) => p.id === productId);
+      const maxAllowed =
+        prod && typeof prod.stock === 'number' ? Math.min(20, Math.max(1, prod.stock)) : 20;
       setCart((prev) =>
         prev.map((item) => {
           if (
@@ -346,13 +379,16 @@ function AppContent() {
             item.color === color &&
             item.size === size
           ) {
-            return { ...item, quantity: Math.max(1, item.quantity + delta) };
+            return {
+              ...item,
+              quantity: Math.min(maxAllowed, Math.max(1, item.quantity + delta)),
+            };
           }
           return item;
         }),
       );
     },
-    [],
+    [products],
   );
 
   const removeCartItem = useCallback(

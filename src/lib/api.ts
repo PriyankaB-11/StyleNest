@@ -102,12 +102,35 @@ export const api = {
       method: 'POST',
     }),
 
+  fetchSession: () =>
+    request<{
+      authenticated: boolean;
+      user: UserProfile | null;
+      orders: OrderRecord[];
+      wishlistIds: string[];
+    }>('/api/auth/session'),
+
   fetchMe: () =>
     request<{
       user: UserProfile;
       orders: OrderRecord[];
       wishlistIds: string[];
     }>('/api/auth/me'),
+
+  changePassword: (payload: { currentPassword: string; newPassword: string }) =>
+    request<{ ok: boolean; token: string }>('/api/auth/change-password', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  forgotPassword: (email: string) =>
+    request<{ ok: boolean; emailServiceConfigured: boolean; message: string }>(
+      '/api/auth/forgot-password',
+      {
+        method: 'POST',
+        body: JSON.stringify({ email }),
+      },
+    ),
 
   syncWishlist: (productIds: string[]) =>
     request<{ wishlistIds: string[] }>('/api/wishlist', {

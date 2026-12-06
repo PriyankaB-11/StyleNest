@@ -12,6 +12,44 @@ interface CheckoutPageProps {
   onCompleteOrder: (receipt: OrderReceipt) => void;
 }
 
+function isValidLuhn(digits: string): boolean {
+  if (digits.length < 13 || digits.length > 19 || !/^\d+$/.test(digits)) return false;
+  let sum = 0;
+  let shouldDouble = false;
+  for (let i = digits.length - 1; i >= 0; i -= 1) {
+    let d = Number(digits[i]);
+    if (shouldDouble) {
+      d *= 2;
+      if (d > 9) d -= 9;
+    }
+    sum += d;
+    shouldDouble = !shouldDouble;
+  }
+  return sum % 10 === 0;
+}
+
+function isValidExpiry(raw: string): boolean {
+  const digits = raw.replace(/\D/g, '');
+  if (digits.length !== 4) return false;
+  const month = Number(digits.slice(0, 2));
+  const year = 2000 + Number(digits.slice(2, 4));
+  if (month < 1 || month > 12) return false;
+  const now = new Date();
+  const expEnd = new Date(year, month, 0, 23, 59, 59);
+  return expEnd >= now;
+}
+
+function formatCardInput(raw: string): string {
+  const digits = raw.replace(/\D/g, '').slice(0, 19);
+  return digits.replace(/(\d{4})(?=\d)/g, '$1 ');
+}
+
+function formatExpiryInput(raw: string): string {
+  const digits = raw.replace(/\D/g, '').slice(0, 4);
+  if (digits.length <= 2) return digits;
+  return `${digits.slice(0, 2)} / ${digits.slice(2)}`;
+}
+
 export function CheckoutPage({
   items,
   onNavigate,
@@ -20,26 +58,27 @@ export function CheckoutPage({
 }: CheckoutPageProps) {
   const { user, isAuthenticated, authReady, login, register, refreshProfile } = useAuth();
 
-  const [authTab, setAuthTab] = useState<'register' | 'login'>('register');
+  const [authTab, setAuthTab] = useState<'register' | 'login' | 'forgot'>('register');
   const [authName, setAuthName] = useState('');
   const [authEmail, setAuthEmail] = useState('');
   const [authPassword, setAuthPassword] = useState('');
   const [showAuthPassword, setShowAuthPassword] = useState(false);
   const [authSubmitting, setAuthSubmitting] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
+  const [authNotice, setAuthNotice] = useState<string | null>(null);
 
   const [form, setForm] = useState<ShippingAddress>({
     email: user?.email || '',
     firstName: user?.name ? user.name.split(' ')[0] || '' : '',
     lastName: user?.name ? user.name.split(' ').slice(1).join(' ') || '' : '',
-    street: '418 Broome Street, Apt 4B',
-    city: 'New York',
-    state: 'NY',
-    postalCode: '10013',
+    street: '',
+    city: '',
+    state: '',
+    postalCode: '',
   });
-  const [cardNumber, setCardNumber] = useState('4242 •••• •••• 4242');
-  const [expiry, setExpiry] = useState('09 / 28');
-  const [cvc, setCvc] = useState('842');
+  const [cardNumber, setCardNumber] = useState('');
+  const [expiry, setExpiry] = useState('');
+  const [cvc, setCvc] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
 
@@ -64,15 +103,21 @@ export function CheckoutPage({
     e.preventDefault();
     if (authSubmitting) return;
     setAuthError(null);
+    setAuthNotice(null);
     setAuthSubmitting(true);
     try {
-      if (authTab === 'register') {
+      if (authTab === 'forgot') {
+        const res = await api.forgotPassword(authEmail.trim());
+        setAuthNotice(res.message);
+      } else if (authTab === 'register') {
         await register(authName.trim(), authEmail.trim(), authPassword);
+        setAuthPassword('');
+        setShowAuthPassword(false);
       } else {
         await login(authEmail.trim(), authPassword);
+        setAuthPassword('');
+        setShowAuthPassword(false);
       }
-      setAuthPassword('');
-      setShowAuthPassword(false);
     } catch (err) {
       setAuthError(
         err instanceof Error ? err.message : 'Unable to verify your account.',
@@ -90,11 +135,48 @@ export function CheckoutPage({
     }
     if (items.length === 0 || submitting) return;
 
+    const trimmedShipping: ShippingAddress = {
+      email: form.email.trim(),
+      firstName: form.firstName.trim(),
+      lastName: form.lastName.trim(),
+      street: form.street.trim(),
+      city: form.city.trim(),
+      state: form.state.trim(),
+      postalCode: form.postalCode.trim(),
+    };
+
+    if (
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedShipping.email) ||
+      trimmedShipping.firstName.length < 1 ||
+      trimmedShipping.lastName.length < 1 ||
+      trimmedShipping.street.length < 3 ||
+      trimmedShipping.city.length < 2 ||
+      trimmedShipping.state.length < 2 ||
+      trimmedShipping.postalCode.length < 3
+    ) {
+      setSubmitError('Please enter a complete and valid email and shipping address.');
+      return;
+    }
+
+    const cardDigits = cardNumber.replace(/\D/g, '');
+    if (!isValidLuhn(cardDigits)) {
+      setSubmitError('Please enter a valid 13–19 digit payment card number.');
+      return;
+    }
+    if (!isValidExpiry(expiry)) {
+      setSubmitError('Please enter a valid, unexpired card expiration date (MM / YY).');
+      return;
+    }
+    if (!/^\d{3,4}$/.test(cvc.trim())) {
+      setSubmitError('Please enter a valid 3- or 4-digit security code.');
+      return;
+    }
+
     setSubmitError(null);
     setSubmitting(true);
     try {
       const { order } = await api.placeOrder({
-        shipping: { ...form },
+        shipping: trimmedShipping,
         items: items.map((item) => ({
           productId: item.productId,
           color: item.color,
@@ -103,6 +185,9 @@ export function CheckoutPage({
         })),
       });
 
+      setCardNumber('');
+      setExpiry('');
+      setCvc('');
       await refreshProfile().catch(() => {});
 
       const dateLabel = new Date(order.createdAt).toLocaleDateString('en-US', {
@@ -201,6 +286,7 @@ export function CheckoutPage({
                   onClick={() => {
                     setAuthTab('register');
                     setAuthError(null);
+                    setAuthNotice(null);
                   }}
                   className={`pb-3 font-label text-label-md uppercase tracking-widest border-b-2 transition-colors ${
                     authTab === 'register'
@@ -215,9 +301,10 @@ export function CheckoutPage({
                   onClick={() => {
                     setAuthTab('login');
                     setAuthError(null);
+                    setAuthNotice(null);
                   }}
                   className={`pb-3 font-label text-label-md uppercase tracking-widest border-b-2 transition-colors ${
-                    authTab === 'login'
+                    authTab === 'login' || authTab === 'forgot'
                       ? 'border-primary text-on-surface'
                       : 'border-transparent text-on-surface-variant hover:text-on-surface'
                   }`}
@@ -260,34 +347,51 @@ export function CheckoutPage({
                   />
                 </label>
 
-                <label className="flex flex-col gap-1.5">
-                  <span className="font-label text-label-md text-on-surface uppercase">
-                    Password {authTab === 'register' ? '(Min 8 characters)' : ''}
-                  </span>
-                  <div className="relative flex items-center">
-                    <input
-                      type={showAuthPassword ? 'text' : 'password'}
-                      required
-                      autoComplete={authTab === 'register' ? 'new-password' : 'current-password'}
-                      minLength={authTab === 'register' ? 8 : 1}
-                      placeholder="••••••••"
-                      value={authPassword}
-                      onChange={(e) => setAuthPassword(e.target.value)}
-                      className="w-full bg-surface-container-lowest border border-outline-variant rounded-sm pl-4 pr-12 py-3 font-body text-body-md text-on-surface focus:border-primary focus:outline-none"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowAuthPassword((prev) => !prev)}
-                      aria-label={showAuthPassword ? 'Hide password' : 'Show password'}
-                      aria-pressed={showAuthPassword}
-                      className="absolute right-2 w-10 h-10 inline-flex items-center justify-center text-on-surface-variant hover:text-on-surface"
-                    >
-                      <span className="material-symbols-outlined text-title-md" aria-hidden="true">
-                        {showAuthPassword ? 'visibility_off' : 'visibility'}
+                {authTab !== 'forgot' && (
+                  <label className="flex flex-col gap-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-label text-label-md text-on-surface uppercase">
+                        Password {authTab === 'register' ? '(Min 8 characters)' : ''}
                       </span>
-                    </button>
-                  </div>
-                </label>
+                      {authTab === 'login' && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setAuthTab('forgot');
+                            setAuthError(null);
+                            setAuthNotice(null);
+                          }}
+                          className="font-body text-body-sm text-on-surface-variant underline underline-offset-4 hover:text-on-surface"
+                        >
+                          Forgot password?
+                        </button>
+                      )}
+                    </div>
+                    <div className="relative flex items-center">
+                      <input
+                        type={showAuthPassword ? 'text' : 'password'}
+                        required
+                        autoComplete={authTab === 'register' ? 'new-password' : 'current-password'}
+                        minLength={8}
+                        placeholder="••••••••"
+                        value={authPassword}
+                        onChange={(e) => setAuthPassword(e.target.value)}
+                        className="w-full bg-surface-container-lowest border border-outline-variant rounded-sm pl-4 pr-12 py-3 font-body text-body-md text-on-surface focus:border-primary focus:outline-none"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowAuthPassword((prev) => !prev)}
+                        aria-label={showAuthPassword ? 'Hide password' : 'Show password'}
+                        aria-pressed={showAuthPassword}
+                        className="absolute right-2 w-10 h-10 inline-flex items-center justify-center text-on-surface-variant hover:text-on-surface"
+                      >
+                        <span className="material-symbols-outlined text-title-md" aria-hidden="true">
+                          {showAuthPassword ? 'visibility_off' : 'visibility'}
+                        </span>
+                      </button>
+                    </div>
+                  </label>
+                )}
 
                 {authError && (
                   <div
@@ -295,6 +399,15 @@ export function CheckoutPage({
                     className="p-3.5 bg-error-container text-on-error-container font-body text-body-sm border border-error/20"
                   >
                     {authError}
+                  </div>
+                )}
+
+                {authNotice && (
+                  <div
+                    role="status"
+                    className="p-3.5 bg-surface-container text-on-surface font-body text-body-sm border border-outline-variant"
+                  >
+                    {authNotice}
                   </div>
                 )}
 
@@ -307,8 +420,24 @@ export function CheckoutPage({
                     ? 'Verifying Account...'
                     : authTab === 'register'
                       ? 'Create Account & Continue to Shipping'
-                      : 'Sign In & Continue to Shipping'}
+                      : authTab === 'login'
+                        ? 'Sign In & Continue to Shipping'
+                        : 'Send Reset Instructions'}
                 </button>
+
+                {authTab === 'forgot' && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAuthTab('login');
+                      setAuthError(null);
+                      setAuthNotice(null);
+                    }}
+                    className="font-label text-label-sm uppercase tracking-wider text-on-surface-variant underline underline-offset-4 hover:text-on-surface"
+                  >
+                    Back to Sign In
+                  </button>
+                )}
               </form>
 
               <div className="pt-2 border-t border-outline-variant/60 flex items-center justify-between gap-4 text-body-sm font-body text-on-surface-variant">
@@ -401,7 +530,9 @@ export function CheckoutPage({
               <input
                 type="text"
                 required
+                minLength={3}
                 autoComplete="street-address"
+                placeholder="418 Broome Street, Apt 4B"
                 value={form.street}
                 onChange={(e) => setForm({ ...form, street: e.target.value })}
                 className="w-full bg-surface-container-lowest border border-outline-variant rounded-sm px-4 py-3 font-body text-body-md text-on-surface focus:border-primary focus:outline-none"
@@ -415,7 +546,9 @@ export function CheckoutPage({
                 <input
                   type="text"
                   required
+                  minLength={2}
                   autoComplete="address-level2"
+                  placeholder="New York"
                   value={form.city}
                   onChange={(e) => setForm({ ...form, city: e.target.value })}
                   className="w-full bg-surface-container-lowest border border-outline-variant rounded-sm px-4 py-3 font-body text-body-md text-on-surface focus:border-primary focus:outline-none"
@@ -428,7 +561,9 @@ export function CheckoutPage({
                 <input
                   type="text"
                   required
+                  minLength={2}
                   autoComplete="address-level1"
+                  placeholder="NY"
                   value={form.state}
                   onChange={(e) => setForm({ ...form, state: e.target.value })}
                   className="w-full bg-surface-container-lowest border border-outline-variant rounded-sm px-4 py-3 font-body text-body-md text-on-surface focus:border-primary focus:outline-none"
@@ -441,7 +576,9 @@ export function CheckoutPage({
                 <input
                   type="text"
                   required
+                  minLength={3}
                   autoComplete="postal-code"
+                  placeholder="10013"
                   value={form.postalCode}
                   onChange={(e) => setForm({ ...form, postalCode: e.target.value })}
                   className="w-full bg-surface-container-lowest border border-outline-variant rounded-sm px-4 py-3 font-body text-body-md text-on-surface focus:border-primary focus:outline-none"
@@ -452,18 +589,26 @@ export function CheckoutPage({
 
           {/* Payment Details */}
           <section className="flex flex-col gap-4 border-t border-outline-variant pt-6">
-            <h2 className="font-headline text-headline-sm text-on-surface">
-              Payment Method
-            </h2>
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <h2 className="font-headline text-headline-sm text-on-surface">
+                Payment Method
+              </h2>
+              <span className="font-body text-body-sm text-on-surface-variant">
+                Encrypted verification · No card data stored
+              </span>
+            </div>
             <label className="flex flex-col gap-1.5">
               <span className="font-label text-label-md text-on-surface uppercase">
                 Card Number
               </span>
               <input
                 type="text"
+                inputMode="numeric"
+                autoComplete="cc-number"
                 required
+                placeholder="4242 4242 4242 4242"
                 value={cardNumber}
-                onChange={(e) => setCardNumber(e.target.value)}
+                onChange={(e) => setCardNumber(formatCardInput(e.target.value))}
                 className="w-full bg-surface-container-lowest border border-outline-variant rounded-sm px-4 py-3 font-mono text-mono-md text-on-surface focus:border-primary focus:outline-none"
               />
             </label>
@@ -474,9 +619,12 @@ export function CheckoutPage({
                 </span>
                 <input
                   type="text"
+                  inputMode="numeric"
+                  autoComplete="cc-exp"
                   required
+                  placeholder="MM / YY"
                   value={expiry}
-                  onChange={(e) => setExpiry(e.target.value)}
+                  onChange={(e) => setExpiry(formatExpiryInput(e.target.value))}
                   className="w-full bg-surface-container-lowest border border-outline-variant rounded-sm px-4 py-3 font-mono text-mono-md text-on-surface focus:border-primary focus:outline-none"
                 />
               </label>
@@ -486,9 +634,13 @@ export function CheckoutPage({
                 </span>
                 <input
                   type="text"
+                  inputMode="numeric"
+                  autoComplete="cc-csc"
                   required
+                  maxLength={4}
+                  placeholder="CVC"
                   value={cvc}
-                  onChange={(e) => setCvc(e.target.value)}
+                  onChange={(e) => setCvc(e.target.value.replace(/\D/g, '').slice(0, 4))}
                   className="w-full bg-surface-container-lowest border border-outline-variant rounded-sm px-4 py-3 font-mono text-mono-md text-on-surface focus:border-primary focus:outline-none"
                 />
               </label>

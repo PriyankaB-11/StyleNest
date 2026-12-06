@@ -1,7 +1,7 @@
 import { FormEvent, type MouseEvent, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { formatCurrency } from '../data/catalog';
-import { api } from '../lib/api';
+import { api, setApiAuthToken } from '../lib/api';
 import type { OrderRecord, PageRoute } from '../types/store';
 import { EditorialImage } from '../components/EditorialImage';
 
@@ -34,6 +34,13 @@ export function AccountPage({ onNavigate, onOpenAuth }: AccountPageProps) {
   const [lookupError, setLookupError] = useState<string | null>(null);
   const [lookupLoading, setLookupLoading] = useState(false);
 
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [pwSaving, setPwSaving] = useState(false);
+  const [pwError, setPwError] = useState<string | null>(null);
+  const [pwSuccess, setPwSuccess] = useState<string | null>(null);
+
   const handleLookup = async (e: FormEvent) => {
     e.preventDefault();
     setLookupError(null);
@@ -46,6 +53,33 @@ export function AccountPage({ onNavigate, onOpenAuth }: AccountPageProps) {
       setLookupError(err instanceof Error ? err.message : 'Order not found.');
     } finally {
       setLookupLoading(false);
+    }
+  };
+
+  const handlePasswordChange = async (e: FormEvent) => {
+    e.preventDefault();
+    setPwError(null);
+    setPwSuccess(null);
+    if (newPassword.length < 8) {
+      setPwError('New password must be at least 8 characters.');
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      setPwError('New passwords do not match.');
+      return;
+    }
+    setPwSaving(true);
+    try {
+      const res = await api.changePassword({ currentPassword, newPassword });
+      if (res.token) setApiAuthToken(res.token);
+      setCurrentPassword('');
+      setNewPassword('');
+      setConfirmPassword('');
+      setPwSuccess('Your password has been updated.');
+    } catch (err) {
+      setPwError(err instanceof Error ? err.message : 'Unable to update password.');
+    } finally {
+      setPwSaving(false);
     }
   };
 
@@ -192,6 +226,79 @@ export function AccountPage({ onNavigate, onOpenAuth }: AccountPageProps) {
                 </article>
               ))}
             </div>
+          )}
+
+          {authReady && isAuthenticated && user && user.id !== 'env-admin' && (
+            <section className="mt-4 bg-surface-container-low border border-outline-variant/60 p-6 sm:p-8">
+              <p className="font-label text-label-sm uppercase tracking-widest text-secondary mb-1">
+                Account Security
+              </p>
+              <h2 className="font-headline text-headline-sm text-on-surface mb-4">
+                Update Password
+              </h2>
+              <form onSubmit={handlePasswordChange} className="flex flex-col gap-4 max-w-md">
+                <label className="flex flex-col gap-1.5">
+                  <span className="font-label text-label-sm uppercase tracking-wider text-on-surface">
+                    Current Password
+                  </span>
+                  <input
+                    type="password"
+                    required
+                    autoComplete="current-password"
+                    value={currentPassword}
+                    onChange={(e) => setCurrentPassword(e.target.value)}
+                    className="w-full bg-surface-container-lowest border border-outline-variant rounded-sm px-4 py-2.5 font-body text-body-md text-on-surface focus:border-primary focus:outline-none"
+                  />
+                </label>
+                <label className="flex flex-col gap-1.5">
+                  <span className="font-label text-label-sm uppercase tracking-wider text-on-surface">
+                    New Password (Min 8 characters)
+                  </span>
+                  <input
+                    type="password"
+                    required
+                    minLength={8}
+                    autoComplete="new-password"
+                    value={newPassword}
+                    onChange={(e) => setNewPassword(e.target.value)}
+                    className="w-full bg-surface-container-lowest border border-outline-variant rounded-sm px-4 py-2.5 font-body text-body-md text-on-surface focus:border-primary focus:outline-none"
+                  />
+                </label>
+                <label className="flex flex-col gap-1.5">
+                  <span className="font-label text-label-sm uppercase tracking-wider text-on-surface">
+                    Confirm New Password
+                  </span>
+                  <input
+                    type="password"
+                    required
+                    minLength={8}
+                    autoComplete="new-password"
+                    value={confirmPassword}
+                    onChange={(e) => setConfirmPassword(e.target.value)}
+                    className="w-full bg-surface-container-lowest border border-outline-variant rounded-sm px-4 py-2.5 font-body text-body-md text-on-surface focus:border-primary focus:outline-none"
+                  />
+                </label>
+
+                {pwError && (
+                  <p role="alert" className="font-body text-body-sm text-error">
+                    {pwError}
+                  </p>
+                )}
+                {pwSuccess && (
+                  <p role="status" className="font-body text-body-sm text-success">
+                    {pwSuccess}
+                  </p>
+                )}
+
+                <button
+                  type="submit"
+                  disabled={pwSaving}
+                  className="self-start bg-primary text-on-primary px-6 py-2.5 rounded-sm font-label text-label-sm uppercase tracking-widest hover:bg-primary-container transition-colors disabled:opacity-60"
+                >
+                  {pwSaving ? 'Updating...' : 'Save New Password'}
+                </button>
+              </form>
+            </section>
           )}
         </div>
 

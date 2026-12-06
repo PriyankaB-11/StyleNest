@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { formatCurrency } from '../data/catalog';
 import { PageRoute, Product } from '../types/store';
 import { EditorialImage } from '../components/EditorialImage';
@@ -20,28 +20,49 @@ export function ProductDetailsPage({
   onAddToBag,
   onOpenSizeGuide,
 }: ProductDetailsPageProps) {
+  const resolveInitialSize = (p: Product) => {
+    const def = p.sizes.find((s) => s.label === p.defaultSize && s.available);
+    return def?.label || p.sizes.find((s) => s.available)?.label || p.defaultSize;
+  };
+
   const [selectedImage, setSelectedImage] = useState(product.gallery[0] || product.image);
   const [selectedColor, setSelectedColor] = useState(product.colors[0]?.name || product.subtitle);
-  const [selectedSize, setSelectedSize] = useState(product.defaultSize);
+  const [selectedSize, setSelectedSize] = useState(resolveInitialSize(product));
   const [quantity, setQuantity] = useState(1);
   const [addedFeedback, setAddedFeedback] = useState(false);
+  const timerRef = useRef<number | null>(null);
+
+  const isOutOfStock = product.stock === 0;
+  const maxQty = typeof product.stock === 'number' ? Math.min(20, Math.max(1, product.stock)) : 20;
 
   useEffect(() => {
     setSelectedImage(product.gallery[0] || product.image);
     setSelectedColor(product.colors[0]?.name || product.subtitle);
-    setSelectedSize(product.defaultSize);
+    setSelectedSize(resolveInitialSize(product));
     setQuantity(1);
     setAddedFeedback(false);
   }, [product]);
 
+  useEffect(() => {
+    return () => {
+      if (timerRef.current !== null) {
+        window.clearTimeout(timerRef.current);
+      }
+    };
+  }, []);
+
   const handleAdd = () => {
+    if (isOutOfStock) return;
     onAddToBag(product, {
       color: selectedColor,
       size: selectedSize,
       quantity,
     });
     setAddedFeedback(true);
-    window.setTimeout(() => setAddedFeedback(false), 1200);
+    if (timerRef.current !== null) {
+      window.clearTimeout(timerRef.current);
+    }
+    timerRef.current = window.setTimeout(() => setAddedFeedback(false), 1200);
   };
 
   return (
@@ -231,41 +252,57 @@ export function ProductDetailsPage({
             </div>
 
             {/* Quantity & Add to Bag */}
-            <div className="flex flex-col sm:flex-row gap-3 pt-2">
-              <div className="inline-flex items-center justify-between border border-outline-variant rounded-sm px-3 py-2.5 sm:w-32">
+            <div className="flex flex-col gap-2 pt-2">
+              {typeof product.stock === 'number' && product.stock > 0 && product.stock <= 5 && (
+                <p className="font-label text-label-sm uppercase tracking-wider text-secondary">
+                  Limited Availability — {product.stock} remaining
+                </p>
+              )}
+              <div className="flex flex-col sm:flex-row gap-3">
+                <div className="inline-flex items-center justify-between border border-outline-variant rounded-sm px-3 py-2.5 sm:w-32">
+                  <button
+                    type="button"
+                    disabled={isOutOfStock || quantity <= 1}
+                    onClick={() => setQuantity((q) => Math.max(1, q - 1))}
+                    aria-label="Decrease quantity"
+                    className="text-on-surface hover:text-secondary px-1 disabled:opacity-40"
+                  >
+                    <span className="material-symbols-outlined text-title-lg" aria-hidden="true">
+                      remove
+                    </span>
+                  </button>
+                  <span className="font-body text-body-md tabular-nums">{quantity}</span>
+                  <button
+                    type="button"
+                    disabled={isOutOfStock || quantity >= maxQty}
+                    onClick={() => setQuantity((q) => Math.min(maxQty, q + 1))}
+                    aria-label="Increase quantity"
+                    className="text-on-surface hover:text-secondary px-1 disabled:opacity-40"
+                  >
+                    <span className="material-symbols-outlined text-title-lg" aria-hidden="true">
+                      add
+                    </span>
+                  </button>
+                </div>
+
                 <button
                   type="button"
-                  onClick={() => setQuantity((q) => Math.max(1, q - 1))}
-                  aria-label="Decrease quantity"
-                  className="text-on-surface hover:text-secondary px-1"
+                  onClick={handleAdd}
+                  disabled={isOutOfStock}
+                  className="flex-1 inline-flex items-center justify-center gap-2.5 bg-primary text-on-primary px-7 py-3.5 rounded-sm font-label text-label-md uppercase tracking-widest hover:bg-primary-container transition-colors duration-150 whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   <span className="material-symbols-outlined text-title-lg" aria-hidden="true">
-                    remove
+                    shopping_bag
                   </span>
-                </button>
-                <span className="font-body text-body-md tabular-nums">{quantity}</span>
-                <button
-                  type="button"
-                  onClick={() => setQuantity((q) => q + 1)}
-                  aria-label="Increase quantity"
-                  className="text-on-surface hover:text-secondary px-1"
-                >
-                  <span className="material-symbols-outlined text-title-lg" aria-hidden="true">
-                    add
+                  <span>
+                    {isOutOfStock
+                      ? 'Out of Stock'
+                      : addedFeedback
+                        ? 'Added to Bag'
+                        : 'Add to Bag'}
                   </span>
                 </button>
               </div>
-
-              <button
-                type="button"
-                onClick={handleAdd}
-                className="flex-1 inline-flex items-center justify-center gap-2.5 bg-primary text-on-primary px-7 py-3.5 rounded-sm font-label text-label-md uppercase tracking-widest hover:bg-primary-container transition-colors duration-150 whitespace-nowrap"
-              >
-                <span className="material-symbols-outlined text-title-lg" aria-hidden="true">
-                  shopping_bag
-                </span>
-                <span>{addedFeedback ? 'Added to Bag' : 'Add to Bag'}</span>
-              </button>
             </div>
 
             {/* Garment Details */}
@@ -302,9 +339,10 @@ export function ProductDetailsPage({
         <button
           type="button"
           onClick={handleAdd}
-          className="bg-primary text-on-primary px-5 py-3 rounded-sm font-label text-label-sm uppercase tracking-widest hover:bg-primary-container transition-colors whitespace-nowrap shrink-0"
+          disabled={isOutOfStock}
+          className="bg-primary text-on-primary px-5 py-3 rounded-sm font-label text-label-sm uppercase tracking-widest hover:bg-primary-container transition-colors whitespace-nowrap shrink-0 disabled:opacity-50"
         >
-          {addedFeedback ? 'Added' : 'Add to Bag'}
+          {isOutOfStock ? 'Out of Stock' : addedFeedback ? 'Added' : 'Add to Bag'}
         </button>
       </div>
     </div>

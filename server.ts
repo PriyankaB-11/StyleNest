@@ -6,6 +6,8 @@ import express, { type Request, type Response } from 'express';
 import {
   clearSessionCookie,
   constantTimeEqual,
+  hasSessionCookie,
+  hasValidCookieCsrf,
   hashPassword,
   optionalAuth,
   requireAdmin,
@@ -16,7 +18,7 @@ import {
   verifyPassword,
   type AuthenticatedRequest,
 } from './src/server/auth.ts';
-import { StoreDatabase } from './src/server/db.ts';
+import { OrderDatabaseError, StoreDatabase } from './src/server/db.ts';
 import type {
   Department,
   OrderItemRecord,
@@ -42,6 +44,9 @@ app.use((_req, res, next) => {
   res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
   const isDev = process.env.NODE_ENV !== 'production';
   const scriptSrc = isDev ? "'self' 'unsafe-inline' 'unsafe-eval'" : "'self' 'unsafe-inline'";
+  const connectSrc = isDev
+    ? "'self' https://*.supabase.co ws: wss:"
+    : "'self' https://*.supabase.co";
   const frameAncestors = process.env.VERCEL
     ? "'self'"
     : "'self' https://aistudio.google.com https://*.google.com https://*.usercontent.goog";
@@ -50,7 +55,7 @@ app.use((_req, res, next) => {
   }
   res.setHeader(
     'Content-Security-Policy',
-    `default-src 'self'; script-src ${scriptSrc}; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; connect-src 'self' https://*.supabase.co; frame-ancestors ${frameAncestors};`,
+    `default-src 'self'; script-src ${scriptSrc}; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; connect-src ${connectSrc}; frame-ancestors ${frameAncestors};`,
   );
   next();
 });
@@ -196,13 +201,13 @@ app.post(
         typeof shippingRaw.lastName !== 'string' ||
         !shippingRaw.lastName.trim() ||
         typeof shippingRaw.street !== 'string' ||
-        !shippingRaw.street.trim() ||
+        shippingRaw.street.trim().length < 3 ||
         typeof shippingRaw.city !== 'string' ||
-        !shippingRaw.city.trim() ||
+        shippingRaw.city.trim().length < 2 ||
         typeof shippingRaw.state !== 'string' ||
         !shippingRaw.state.trim() ||
         typeof shippingRaw.postalCode !== 'string' ||
-        !shippingRaw.postalCode.trim()
+        shippingRaw.postalCode.trim().length < 3
       ) {
         res.status(400).json({ error: 'Please complete all shipping address fields.' });
         return;
@@ -217,6 +222,7 @@ app.post(
       const catalogMap = new Map(catalog.map((p) => [p.id, p]));
 
       const verifiedItems: OrderItemRecord[] = [];
+      const qtyByProductId = new Map<string, number>();
       let subtotal = 0;
 
       for (const rawItem of itemsRaw) {
@@ -232,6 +238,19 @@ app.post(
           return;
         }
 
+        const totalRequestedForProduct = (qtyByProductId.get(product.id) ?? 0) + qty;
+        if (product.stock <= 0) {
+          res.status(400).json({ error: `${product.name} is currently out of stock.` });
+          return;
+        }
+        if (totalRequestedForProduct > product.stock) {
+          res.status(400).json({
+            error: `Only ${product.stock} remaining in stock for ${product.name}.`,
+          });
+          return;
+        }
+        qtyByProductId.set(product.id, totalRequestedForProduct);
+
         const color =
           typeof rawItem.color === 'string' && rawItem.color.trim()
             ? rawItem.color.trim().slice(0, 60)
@@ -240,6 +259,18 @@ app.post(
           typeof rawItem.size === 'string' && rawItem.size.trim()
             ? rawItem.size.trim().slice(0, 12)
             : product.defaultSize;
+
+        if (Array.isArray(product.sizes) && product.sizes.length > 0) {
+          const matchedSize = product.sizes.find(
+            (s) => s.label.toUpperCase() === size.toUpperCase(),
+          );
+          if (matchedSize && !matchedSize.available) {
+            res.status(400).json({
+              error: `Size ${matchedSize.label} is currently unavailable for ${product.name}.`,
+            });
+            return;
+          }
+        }
 
         verifiedItems.push({
           productId: product.id,
@@ -295,6 +326,10 @@ app.post(
       res.status(201).json({ order });
     } catch (err) {
       console.error('POST /api/orders error:', err);
+      if (err instanceof OrderDatabaseError) {
+        res.status(err.statusCode).json({ error: err.publicMessage });
+        return;
+      }
       res.status(500).json({ error: 'Unable to process your order.' });
     }
   },
@@ -454,11 +489,57 @@ app.post('/api/auth/login', async (req: Request, res: Response) => {
   }
 });
 
-// Logout (Clear HttpOnly session cookie)
+// Logout (Clear HttpOnly session cookie with CSRF guard)
 app.post('/api/auth/logout', (req: Request, res: Response) => {
+  if (hasSessionCookie(req) && !hasValidCookieCsrf(req)) {
+    res.status(403).json({ error: 'Cross-site request validation failed.' });
+    return;
+  }
   clearSessionCookie(req, res);
   res.json({ ok: true });
 });
+
+// Quiet Session Check (Returns 200 for guests without emitting 401 console errors on page load)
+app.get(
+  '/api/auth/session',
+  optionalAuth,
+  async (req: AuthenticatedRequest, res: Response) => {
+    try {
+      if (!req.auth) {
+        res.json({ authenticated: false, user: null, orders: [], wishlistIds: [] });
+        return;
+      }
+      const user =
+        (await db.findUserById(req.auth.sub)) ??
+        (req.auth.email ? await db.findUserByEmail(req.auth.email) : null);
+      if (!user) {
+        if (req.auth.role === 'admin') {
+          res.json({
+            authenticated: true,
+            user: {
+              id: req.auth.sub,
+              email: req.auth.email,
+              name: req.auth.name,
+              role: 'admin',
+              createdAt: new Date().toISOString(),
+            },
+            orders: await db.listOrdersForUser(req.auth.sub, req.auth.email),
+            wishlistIds: [],
+          });
+          return;
+        }
+        res.json({ authenticated: false, user: null, orders: [], wishlistIds: [] });
+        return;
+      }
+      const orders = await db.listOrdersForUser(user.id, user.email);
+      const wishlistIds = await db.getWishlist(user.id);
+      res.json({ authenticated: true, user: toPublicUser(user), orders, wishlistIds });
+    } catch (err) {
+      console.error('GET /api/auth/session error:', err);
+      res.status(500).json({ error: 'Unable to check session.' });
+    }
+  },
+);
 
 // Authenticated User Profile, Orders & Wishlist
 app.get('/api/auth/me', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
@@ -495,6 +576,115 @@ app.get('/api/auth/me', requireAuth, async (req: AuthenticatedRequest, res: Resp
   } catch (err) {
     console.error('GET /api/auth/me error:', err);
     res.status(500).json({ error: 'Unable to load profile.' });
+  }
+});
+
+// Authenticated Password Change
+app.post(
+  '/api/auth/change-password',
+  requireAuth,
+  async (req: AuthenticatedRequest, res: Response) => {
+    try {
+      if (!req.auth) {
+        res.status(401).json({ error: 'Authentication required.' });
+        return;
+      }
+      if (req.auth.sub === 'env-admin') {
+        res.status(400).json({
+          error: 'Passcode-based admin sessions cannot change password here.',
+        });
+        return;
+      }
+
+      const currentPassword =
+        typeof req.body?.currentPassword === 'string' ? req.body.currentPassword : '';
+      const newPassword =
+        typeof req.body?.newPassword === 'string' ? req.body.newPassword : '';
+
+      if (!currentPassword) {
+        res.status(400).json({ error: 'Current password is required.' });
+        return;
+      }
+      if (newPassword.length < 8 || newPassword.length > 128) {
+        res.status(400).json({ error: 'New password must be at least 8 characters.' });
+        return;
+      }
+      if (currentPassword === newPassword) {
+        res.status(400).json({
+          error: 'New password must differ from your current password.',
+        });
+        return;
+      }
+
+      const user =
+        (await db.findUserById(req.auth.sub)) ??
+        (req.auth.email ? await db.findUserByEmail(req.auth.email) : null);
+      if (!user) {
+        res.status(404).json({ error: 'Account not found.' });
+        return;
+      }
+
+      let currentValid = false;
+      if (user.passwordHash && user.passwordHash !== 'supabase-auth-managed') {
+        currentValid = verifyPassword(currentPassword, user.passwordHash);
+      }
+      if (!currentValid) {
+        const sbMatch = await db.verifySupabaseAuthPassword(user.email, currentPassword);
+        currentValid = Boolean(sbMatch);
+      }
+      if (!currentValid) {
+        res.status(401).json({ error: 'Current password is incorrect.' });
+        return;
+      }
+
+      const newHash = hashPassword(newPassword);
+      await db.updateUserPassword({
+        userId: user.id,
+        email: user.email,
+        newPassword,
+        newPasswordHash: newHash,
+      });
+
+      const publicUser = toPublicUser(user);
+      const token = signAuthToken(publicUser);
+      setSessionCookie(req, res, token);
+      res.json({ ok: true, token });
+    } catch (err) {
+      console.error('POST /api/auth/change-password error:', err);
+      res.status(500).json({ error: 'Unable to update password.' });
+    }
+  },
+);
+
+// Public Password Reset Request (Privacy-safe, dispatches via Supabase Auth when configured)
+app.post('/api/auth/forgot-password', async (req: Request, res: Response) => {
+  try {
+    const email =
+      typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
+    if (!EMAIL_RE.test(email) || email.length > 200) {
+      res.status(400).json({ error: 'Please enter a valid email address.' });
+      return;
+    }
+
+    const origin =
+      typeof req.headers.origin === 'string' && req.headers.origin.startsWith('http')
+        ? req.headers.origin
+        : undefined;
+    const { dispatched } = await db.sendPasswordResetEmail(
+      email,
+      origin ? `${origin}/#account` : undefined,
+    );
+
+    res.json({
+      ok: true,
+      emailServiceConfigured: dispatched || db.isSupabaseAuthActive(),
+      message: dispatched
+        ? `If an account exists for ${email}, password reset instructions have been sent.`
+        : 'Reset request logged. Note: automated outbound reset emails require SMTP configuration in the auth provider, or contact concierge@stylenest.com.',
+    });
+  } catch (err) {
+    console.error('POST /api/auth/forgot-password error:', err);
+    res.status(500).json({ error: 'Unable to process password reset request.' });
   }
 });
 
@@ -804,32 +994,78 @@ app.post('/api/admin/products', requireAdmin, async (req: Request, res: Response
 
 app.patch('/api/admin/products/:id', requireAdmin, async (req: Request, res: Response) => {
   try {
+    const existing = await db.getProductById(req.params.id);
+    if (!existing) {
+      res.status(404).json({ error: 'Product not found.' });
+      return;
+    }
+
     const body = req.body as Partial<ServerProduct>;
     const patch: Partial<ServerProduct> = {};
 
-    if (typeof body.name === 'string' && body.name.trim()) {
-      patch.name = body.name.trim().slice(0, 140);
+    const categoryLabels: Record<ProductCategory, string> = {
+      outerwear: 'Outerwear',
+      tailoring: 'Tailoring',
+      knitwear: 'Knitwear',
+      dresses: 'Dresses & Silk',
+      accessories: 'Leather Goods',
+    };
+
+    if (body.name !== undefined) {
+      const cleanName = typeof body.name === 'string' ? body.name.trim() : '';
+      if (cleanName.length < 2 || cleanName.length > 140) {
+        res.status(400).json({ error: 'Product name must be 2–140 characters.' });
+        return;
+      }
+      patch.name = cleanName;
     }
-    if (typeof body.subtitle === 'string' && body.subtitle.trim()) {
-      patch.subtitle = body.subtitle.trim().slice(0, 80);
+    if (body.subtitle !== undefined) {
+      const cleanSub = typeof body.subtitle === 'string' ? body.subtitle.trim() : '';
+      if (!cleanSub) {
+        res.status(400).json({ error: 'Product subtitle / color is required.' });
+        return;
+      }
+      patch.subtitle = cleanSub.slice(0, 80);
+      if (existing.colors.length <= 1) {
+        patch.colors = [
+          {
+            name: patch.subtitle,
+            swatchClass: existing.colors[0]?.swatchClass || 'bg-surface-variant',
+          },
+        ];
+      }
     }
-    if (body.department && VALID_DEPARTMENTS.has(body.department)) {
+    if (body.department !== undefined) {
+      if (!VALID_DEPARTMENTS.has(body.department)) {
+        res.status(400).json({ error: 'Department must be men or women.' });
+        return;
+      }
       patch.department = body.department;
     }
-    if (body.category && VALID_CATEGORIES.has(body.category)) {
+    if (body.category !== undefined) {
+      if (!VALID_CATEGORIES.has(body.category)) {
+        res.status(400).json({ error: 'Invalid product category.' });
+        return;
+      }
       patch.category = body.category;
+      if (typeof body.categoryLabel !== 'string' || !body.categoryLabel.trim()) {
+        patch.categoryLabel = categoryLabels[body.category];
+      }
+    }
+    if (typeof body.categoryLabel === 'string' && body.categoryLabel.trim()) {
+      patch.categoryLabel = body.categoryLabel.trim().slice(0, 60);
     }
     if (body.price !== undefined) {
       const price = Number(body.price);
-      if (!Number.isFinite(price) || price <= 0) {
-        res.status(400).json({ error: 'Price must be positive.' });
+      if (!Number.isFinite(price) || price <= 0 || price > 100000) {
+        res.status(400).json({ error: 'Price must be a valid positive number.' });
         return;
       }
       patch.price = price;
     }
     if (body.stock !== undefined) {
       const stock = Number(body.stock);
-      if (!Number.isInteger(stock) || stock < 0) {
+      if (!Number.isInteger(stock) || stock < 0 || stock > 100000) {
         res.status(400).json({ error: 'Stock must be a non-negative integer.' });
         return;
       }
@@ -841,15 +1077,34 @@ app.patch('/api/admin/products/:id', requireAdmin, async (req: Request, res: Res
     if (typeof body.isFeatured === 'boolean') {
       patch.isFeatured = body.isFeatured;
     }
-    if (typeof body.description === 'string' && body.description.trim()) {
-      patch.description = body.description.trim();
+    if (typeof body.collectionKicker === 'string' && body.collectionKicker.trim()) {
+      patch.collectionKicker = body.collectionKicker.trim().slice(0, 80);
     }
-    if (typeof body.image === 'string' && body.image.trim()) {
-      if (!isSafeImageUrl(body.image)) {
+    if (body.description !== undefined) {
+      const cleanDesc = typeof body.description === 'string' ? body.description.trim() : '';
+      if (!cleanDesc) {
+        res.status(400).json({ error: 'Product description cannot be empty.' });
+        return;
+      }
+      patch.description = cleanDesc;
+    }
+    if (typeof body.composition === 'string' && body.composition.trim()) {
+      patch.composition = body.composition.trim().slice(0, 200);
+    }
+    if (typeof body.origin === 'string' && body.origin.trim()) {
+      patch.origin = body.origin.trim().slice(0, 120);
+    }
+    if (body.image !== undefined) {
+      const cleanImg = typeof body.image === 'string' ? body.image.trim() : '';
+      if (!isSafeImageUrl(cleanImg)) {
         res.status(400).json({ error: 'Invalid image URL.' });
         return;
       }
-      patch.image = body.image.trim();
+      patch.image = cleanImg;
+      patch.gallery = [
+        cleanImg,
+        ...existing.gallery.filter((g, idx) => idx > 0 && g !== cleanImg),
+      ];
     }
 
     const updated = await db.updateProduct(req.params.id, patch);

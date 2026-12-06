@@ -79,6 +79,10 @@ export function AdminDashboardPage({
   const [editingProductId, setEditingProductId] = useState<string | null>(null);
   const [productForm, setProductForm] = useState(DEFAULT_NEW_PRODUCT);
   const [savingProduct, setSavingProduct] = useState(false);
+  const [modalError, setModalError] = useState<string | null>(null);
+  const [statusNotice, setStatusNotice] = useState<string | null>(null);
+  const [confirmDeleteProductId, setConfirmDeleteProductId] = useState<string | null>(null);
+  const [confirmDeleteSubscriberId, setConfirmDeleteSubscriberId] = useState<string | null>(null);
 
   useEffect(() => {
     if (!isAdmin) {
@@ -144,14 +148,28 @@ export function AdminDashboardPage({
     }
   };
 
+  const isSafeImagePath = (url: string): boolean => {
+    const trimmed = url.trim();
+    if (!trimmed) return false;
+    if (trimmed.startsWith('/')) return !trimmed.startsWith('//');
+    try {
+      const parsed = new URL(trimmed);
+      return parsed.protocol === 'https:' || parsed.protocol === 'http:';
+    } catch {
+      return false;
+    }
+  };
+
   const openCreateModal = () => {
     setEditingProductId(null);
     setProductForm(DEFAULT_NEW_PRODUCT);
+    setModalError(null);
     setProductModalOpen(true);
   };
 
   const openEditModal = (product: Product) => {
     setEditingProductId(product.id);
+    setModalError(null);
     setProductForm({
       name: product.name,
       subtitle: product.subtitle,
@@ -171,32 +189,40 @@ export function AdminDashboardPage({
 
   const handleSaveProduct = async (e: FormEvent) => {
     e.preventDefault();
-    setSavingProduct(true);
+    setModalError(null);
     setError(null);
+    if (!isSafeImagePath(productForm.image)) {
+      setModalError('Please enter a valid https:// URL or root-relative /src/assets/... image path.');
+      return;
+    }
+    const parsedStock = Number.parseInt(productForm.stock, 10);
+    setSavingProduct(true);
     try {
       const payload = {
-        name: productForm.name,
-        subtitle: productForm.subtitle,
+        name: productForm.name.trim(),
+        subtitle: productForm.subtitle.trim(),
         department: productForm.department,
         category: productForm.category,
         price: Number(productForm.price),
-        stock: Number.parseInt(productForm.stock, 10) || 0,
-        collectionKicker: productForm.collectionKicker,
-        description: productForm.description,
-        composition: productForm.composition,
-        origin: productForm.origin,
-        image: productForm.image,
+        stock: Number.isNaN(parsedStock) ? 0 : Math.max(0, parsedStock),
+        collectionKicker: productForm.collectionKicker.trim(),
+        description: productForm.description.trim(),
+        composition: productForm.composition.trim(),
+        origin: productForm.origin.trim(),
+        image: productForm.image.trim(),
         isNewArrival: productForm.isNewArrival,
       };
       if (editingProductId) {
         await api.updateProduct(editingProductId, payload);
+        setStatusNotice(`Updated "${payload.name}" in catalog.`);
       } else {
         await api.createProduct(payload);
+        setStatusNotice(`Added "${payload.name}" to catalog.`);
       }
       setProductModalOpen(false);
       await Promise.all([loadAdminData(), onCatalogMutated()]);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to save product.');
+      setModalError(err instanceof Error ? err.message : 'Unable to save product.');
     } finally {
       setSavingProduct(false);
     }
@@ -205,6 +231,8 @@ export function AdminDashboardPage({
   const handleDeleteProduct = async (id: string) => {
     try {
       await api.deleteProduct(id);
+      setConfirmDeleteProductId(null);
+      setStatusNotice('Piece removed from catalog.');
       await Promise.all([loadAdminData(), onCatalogMutated()]);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to delete product.');
@@ -218,6 +246,7 @@ export function AdminDashboardPage({
       if (selectedOrder?.id === orderId) {
         setSelectedOrder((prev) => (prev ? { ...prev, status } : null));
       }
+      setStatusNotice(`Order status updated to "${status}".`);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to update order status.');
     }
@@ -226,6 +255,8 @@ export function AdminDashboardPage({
   const handleDeleteSubscriber = async (id: string) => {
     try {
       await api.deleteSubscriber(id);
+      setConfirmDeleteSubscriberId(null);
+      setStatusNotice('Subscriber removed.');
       await loadAdminData();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to remove subscriber.');
@@ -438,13 +469,29 @@ export function AdminDashboardPage({
       {error && (
         <div
           role="alert"
-          className="mb-6 p-4 bg-error-container text-on-error-container font-body text-body-md flex items-center justify-between"
+          className="mb-6 p-4 bg-error-container text-on-error-container font-body text-body-md flex items-center justify-between gap-4"
         >
           <span>{error}</span>
           <button
             type="button"
             onClick={() => setError(null)}
-            className="font-label text-label-sm uppercase underline"
+            className="font-label text-label-sm uppercase underline shrink-0"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
+
+      {statusNotice && (
+        <div
+          role="status"
+          className="mb-6 p-4 bg-surface-container-low border border-outline-variant text-on-surface font-body text-body-md flex items-center justify-between gap-4"
+        >
+          <span>{statusNotice}</span>
+          <button
+            type="button"
+            onClick={() => setStatusNotice(null)}
+            className="font-label text-label-sm uppercase underline shrink-0"
           >
             Dismiss
           </button>
@@ -788,13 +835,32 @@ export function AdminDashboardPage({
                             >
                               Edit
                             </button>
-                            <button
-                              type="button"
-                              onClick={() => handleDeleteProduct(product.id)}
-                              className="font-label text-label-sm uppercase tracking-wider text-error underline underline-offset-4"
-                            >
-                              Delete
-                            </button>
+                            {confirmDeleteProductId === product.id ? (
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() => handleDeleteProduct(product.id)}
+                                  className="font-label text-label-sm uppercase tracking-wider text-error font-medium underline underline-offset-4"
+                                >
+                                  Confirm
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setConfirmDeleteProductId(null)}
+                                  className="font-label text-label-sm uppercase tracking-wider text-on-surface-variant underline underline-offset-4"
+                                >
+                                  Cancel
+                                </button>
+                              </>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => setConfirmDeleteProductId(product.id)}
+                                className="font-label text-label-sm uppercase tracking-wider text-error underline underline-offset-4"
+                              >
+                                Delete
+                              </button>
+                            )}
                           </div>
                         </td>
                       </tr>
@@ -1033,13 +1099,32 @@ export function AdminDashboardPage({
                           })}
                         </td>
                         <td className="py-3 px-4 text-right">
-                          <button
-                            type="button"
-                            onClick={() => handleDeleteSubscriber(sub.id)}
-                            className="font-label text-label-sm uppercase tracking-wider text-error underline underline-offset-4"
-                          >
-                            Remove
-                          </button>
+                          {confirmDeleteSubscriberId === sub.id ? (
+                            <div className="inline-flex items-center gap-3">
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteSubscriber(sub.id)}
+                                className="font-label text-label-sm uppercase tracking-wider text-error font-medium underline underline-offset-4"
+                              >
+                                Confirm
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setConfirmDeleteSubscriberId(null)}
+                                className="font-label text-label-sm uppercase tracking-wider text-on-surface-variant underline underline-offset-4"
+                              >
+                                Cancel
+                              </button>
+                            </div>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => setConfirmDeleteSubscriberId(sub.id)}
+                              className="font-label text-label-sm uppercase tracking-wider text-error underline underline-offset-4"
+                            >
+                              Remove
+                            </button>
+                          )}
                         </td>
                       </tr>
                     ))}
@@ -1190,14 +1275,58 @@ export function AdminDashboardPage({
 
               <label className="flex flex-col gap-1.5">
                 <span className="font-label text-label-sm uppercase tracking-wider">
-                  Editorial Image URL
+                  Editorial Image Path or URL
                 </span>
                 <input
-                  type="url"
+                  type="text"
                   required
+                  placeholder="/src/assets/images/... or https://..."
                   value={productForm.image}
                   onChange={(e) =>
                     setProductForm({ ...productForm, image: e.target.value })
+                  }
+                  className="bg-surface-container-lowest border border-outline-variant rounded-sm px-3 py-2 font-body text-body-md focus:border-primary focus:outline-none"
+                />
+              </label>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <label className="flex flex-col gap-1.5">
+                  <span className="font-label text-label-sm uppercase tracking-wider">
+                    Collection Kicker
+                  </span>
+                  <input
+                    type="text"
+                    value={productForm.collectionKicker}
+                    onChange={(e) =>
+                      setProductForm({ ...productForm, collectionKicker: e.target.value })
+                    }
+                    className="bg-surface-container-lowest border border-outline-variant rounded-sm px-3 py-2 font-body text-body-md focus:border-primary focus:outline-none"
+                  />
+                </label>
+                <label className="flex flex-col gap-1.5">
+                  <span className="font-label text-label-sm uppercase tracking-wider">
+                    Origin
+                  </span>
+                  <input
+                    type="text"
+                    value={productForm.origin}
+                    onChange={(e) =>
+                      setProductForm({ ...productForm, origin: e.target.value })
+                    }
+                    className="bg-surface-container-lowest border border-outline-variant rounded-sm px-3 py-2 font-body text-body-md focus:border-primary focus:outline-none"
+                  />
+                </label>
+              </div>
+
+              <label className="flex flex-col gap-1.5">
+                <span className="font-label text-label-sm uppercase tracking-wider">
+                  Composition &amp; Care
+                </span>
+                <input
+                  type="text"
+                  value={productForm.composition}
+                  onChange={(e) =>
+                    setProductForm({ ...productForm, composition: e.target.value })
                   }
                   className="bg-surface-container-lowest border border-outline-variant rounded-sm px-3 py-2 font-body text-body-md focus:border-primary focus:outline-none"
                 />
@@ -1229,6 +1358,15 @@ export function AdminDashboardPage({
                 />
                 <span>Feature in New Arrivals</span>
               </label>
+
+              {modalError && (
+                <div
+                  role="alert"
+                  className="p-3 bg-error-container text-on-error-container font-body text-body-sm border border-error/20"
+                >
+                  {modalError}
+                </div>
+              )}
 
               <div className="flex justify-end gap-3 pt-4 border-t border-outline-variant">
                 <button

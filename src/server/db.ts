@@ -29,6 +29,18 @@ const DATA_FILE = path.join(DATA_DIR, 'stylenest-store.json');
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 let memoryStoreFallback: LocalStoreData | null = null;
 
+export class OrderDatabaseError extends Error {
+  public readonly statusCode: number;
+  public readonly publicMessage: string;
+
+  constructor(publicMessage: string, statusCode = 500) {
+    super(publicMessage);
+    this.name = 'OrderDatabaseError';
+    this.statusCode = statusCode;
+    this.publicMessage = publicMessage;
+  }
+}
+
 function getSupabaseClient(): SupabaseClient | null {
   const url = process.env.SUPABASE_URL?.trim();
   const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
@@ -191,17 +203,19 @@ function mapSupabaseOrder(row: Record<string, unknown>): ServerOrder {
     id: String(row.id),
     orderNumber: String(row.order_number),
     userId: row.user_id ? String(row.user_id) : null,
-    customerEmail: String(row.customer_email),
-    customerName: String(row.customer_name),
+    customerEmail: String(row.customer_email ?? ''),
+    customerName: String(row.customer_name ?? 'StyleNest Client'),
     shippingAddress: row.shipping_address as ServerOrder['shippingAddress'],
     items: Array.isArray(row.items)
       ? (row.items as ServerOrder['items'])
       : [],
-    subtotal: Number(row.subtotal),
+    subtotal: Number(row.subtotal ?? row.total ?? 0),
     shippingFee: Number(row.shipping_fee ?? 0),
-    total: Number(row.total),
+    total: Number(row.total ?? 0),
     status: (row.status as OrderStatus) ?? 'confirmed',
-    estimatedDelivery: String(row.estimated_delivery),
+    estimatedDelivery: String(
+      row.estimated_delivery ?? '3 – 4 Business Days (Express Atelier Courier)',
+    ),
     createdAt: String(row.created_at ?? new Date().toISOString()),
   });
 }
@@ -361,12 +375,16 @@ export class StoreDatabase {
 
   async deleteProduct(id: string): Promise<boolean> {
     if ((await this.ensureSupabaseReady()) && this.supabase) {
-      const { error } = await this.supabase.from('products').delete().eq('id', id);
+      const { data, error } = await this.supabase
+        .from('products')
+        .delete()
+        .eq('id', id)
+        .select('id');
       if (error) {
         console.error('Supabase deleteProduct failed:', error.message);
         throw new Error('Unable to delete product.');
       }
-      return true;
+      return Boolean(data && data.length > 0);
     }
     const store = readLocalStore();
     const before = store.products.length;
@@ -698,6 +716,78 @@ export class StoreDatabase {
     return user;
   }
 
+  async updateUserPassword(input: {
+    userId: string;
+    email: string;
+    newPassword: string;
+    newPasswordHash: string;
+  }): Promise<boolean> {
+    const normalizedEmail = input.email.trim().toLowerCase();
+
+    if (this.authClient) {
+      let authId = UUID_RE.test(input.userId) ? input.userId : null;
+      if (!authId) {
+        const match = await this.findSupabaseAuthUserByEmail(normalizedEmail);
+        authId = match?.id ?? null;
+      }
+      if (authId) {
+        const { error } = await this.authClient.auth.admin.updateUserById(authId, {
+          password: input.newPassword,
+        });
+        if (error) {
+          console.error('Supabase Auth password update failed:', error.message);
+          throw new Error('Unable to update password.');
+        }
+      }
+    }
+
+    if ((await this.ensureSupabaseReady()) && this.supabase) {
+      const { error } = await this.supabase
+        .from('users')
+        .update({ password_hash: input.newPasswordHash })
+        .eq('email', normalizedEmail);
+      if (error) {
+        console.error('Supabase users password_hash update failed:', error.message);
+        throw new Error('Unable to update password.');
+      }
+      return true;
+    }
+
+    const store = readLocalStore();
+    const idx = store.users.findIndex((u) => u.email.toLowerCase() === normalizedEmail);
+    if (idx === -1) return false;
+    store.users[idx] = { ...store.users[idx], passwordHash: input.newPasswordHash };
+    writeLocalStore(store);
+    return true;
+  }
+
+  async sendPasswordResetEmail(
+    email: string,
+    redirectTo?: string,
+  ): Promise<{ dispatched: boolean }> {
+    const ephemeral = getSupabaseClient();
+    if (!ephemeral) {
+      return { dispatched: false };
+    }
+    try {
+      const { error } = await ephemeral.auth.resetPasswordForEmail(
+        email.trim().toLowerCase(),
+        redirectTo ? { redirectTo } : undefined,
+      );
+      if (error) {
+        console.warn('Supabase resetPasswordForEmail warning:', error.message);
+        return { dispatched: false };
+      }
+      return { dispatched: true };
+    } catch (err) {
+      console.warn(
+        'Supabase resetPasswordForEmail error:',
+        err instanceof Error ? err.message : String(err),
+      );
+      return { dispatched: false };
+    }
+  }
+
   async listUsers(): Promise<ServerUser[]> {
     let baseUsers: ServerUser[] = [];
     if ((await this.ensureSupabaseReady()) && this.supabase) {
@@ -918,41 +1008,48 @@ export class StoreDatabase {
     if (!this.supabase) return userId;
     const normalizedEmail = email.trim().toLowerCase();
 
-    if (userId && UUID_RE.test(userId)) {
-      const { data: matchById } = await this.supabase
+    try {
+      if (userId && UUID_RE.test(userId)) {
+        const { data: matchById } = await this.supabase
+          .from('users')
+          .select('id')
+          .eq('id', userId)
+          .maybeSingle();
+        if (matchById?.id) {
+          return String(matchById.id);
+        }
+      }
+
+      const { data: matchByEmail } = await this.supabase
         .from('users')
         .select('id')
-        .eq('id', userId)
+        .eq('email', normalizedEmail)
         .maybeSingle();
-      if (matchById?.id) {
-        return String(matchById.id);
+      if (matchByEmail?.id) {
+        return String(matchByEmail.id);
       }
-    }
 
-    const { data: matchByEmail } = await this.supabase
-      .from('users')
-      .select('id')
-      .eq('email', normalizedEmail)
-      .maybeSingle();
-    if (matchByEmail?.id) {
-      return String(matchByEmail.id);
-    }
-
-    if (userId && UUID_RE.test(userId)) {
-      const { data: inserted, error: insertErr } = await this.supabase
-        .from('users')
-        .insert({
-          id: userId,
-          email: normalizedEmail,
-          name: name.trim() || 'StyleNest Client',
-          role: 'customer',
-          password_hash: 'supabase-auth-managed',
-        })
-        .select('id')
-        .maybeSingle();
-      if (!insertErr && inserted?.id) {
-        return String(inserted.id);
+      if (userId && UUID_RE.test(userId)) {
+        const { data: inserted, error: insertErr } = await this.supabase
+          .from('users')
+          .insert({
+            id: userId,
+            email: normalizedEmail,
+            name: name.trim() || 'StyleNest Client',
+            role: 'customer',
+            password_hash: 'supabase-auth-managed',
+          })
+          .select('id')
+          .maybeSingle();
+        if (!insertErr && inserted?.id) {
+          return String(inserted.id);
+        }
       }
+    } catch (err) {
+      console.warn(
+        'resolveOrderUserId warning:',
+        err instanceof Error ? err.message : String(err),
+      );
     }
 
     return null;
@@ -965,29 +1062,31 @@ export class StoreDatabase {
     if ((await this.ensureSupabaseReady()) && this.supabase) {
       const accountEmail = accountContext?.email || order.customerEmail;
       const accountName = accountContext?.name || order.customerName;
-      let resolvedUserId = await this.resolveOrderUserId(
+      const resolvedUserId = await this.resolveOrderUserId(
         order.userId,
         accountEmail,
         accountName,
       );
-      let candidateOrderNumber = order.orderNumber;
 
-      for (let attempt = 0; attempt < 3; attempt++) {
+      const insertPayload: Record<string, unknown> = {
+        id: crypto.randomUUID(),
+        order_number: order.orderNumber,
+        user_id: resolvedUserId,
+        customer_email: order.customerEmail,
+        customer_name: order.customerName,
+        shipping_address: order.shippingAddress,
+        items: order.items,
+        subtotal: order.subtotal,
+        shipping_fee: order.shippingFee,
+        total: order.total,
+        status: order.status,
+        estimated_delivery: order.estimatedDelivery,
+      };
+
+      for (let attempt = 0; attempt < 6; attempt++) {
         const { data, error } = await this.supabase
           .from('orders')
-          .insert({
-            order_number: candidateOrderNumber,
-            user_id: resolvedUserId,
-            customer_email: order.customerEmail,
-            customer_name: order.customerName,
-            shipping_address: order.shippingAddress,
-            items: order.items,
-            subtotal: order.subtotal,
-            shipping_fee: order.shippingFee,
-            total: order.total,
-            status: order.status,
-            estimated_delivery: order.estimatedDelivery,
-          })
+          .insert(insertPayload)
           .select('*')
           .single();
 
@@ -995,25 +1094,64 @@ export class StoreDatabase {
           return mapSupabaseOrder(data as Record<string, unknown>);
         }
 
-        const msg = error?.message?.toLowerCase() || '';
-        const code = (error as { code?: string } | null)?.code;
+        const rawMsg = error?.message || '';
+        const msg = rawMsg.toLowerCase();
+        const code = (error as { code?: string } | null)?.code || '';
 
-        if ((code === '23503' || msg.includes('foreign key')) && resolvedUserId !== null) {
-          console.warn('Order user_id FK fallback to null:', error?.message);
-          resolvedUserId = null;
+        if ((code === '23503' || msg.includes('foreign key')) && insertPayload.user_id !== null) {
+          console.warn('Order user_id FK fallback to null:', rawMsg);
+          insertPayload.user_id = null;
           continue;
         }
 
         if (code === '23505' || msg.includes('duplicate key') || msg.includes('order_number')) {
-          candidateOrderNumber = `#SN-2026-${100000 + crypto.randomInt(0, 900000)}`;
+          insertPayload.id = crypto.randomUUID();
+          insertPayload.order_number = `#SN-2026-${100000 + crypto.randomInt(0, 900000)}`;
           continue;
         }
 
-        console.error('Supabase createOrder failed:', error?.message);
-        throw new Error('Unable to place order.');
+        if (code === 'PGRST204' || code === '42703' || msg.includes('column')) {
+          const match = rawMsg.match(/['"]([a-z0-9_]+)['"]\s*(?:column|of)/i) ||
+            rawMsg.match(/column\s+['"]?([a-z0-9_]+)['"]?/i);
+          const badCol = match?.[1];
+          if (badCol && badCol in insertPayload && badCol !== 'order_number') {
+            console.warn(`Order schema fallback stripping column "${badCol}":`, rawMsg);
+            delete insertPayload[badCol];
+            continue;
+          }
+        }
+
+        if (code === '22P02' && msg.includes('integer')) {
+          insertPayload.subtotal = Math.round(Number(insertPayload.subtotal) || 0);
+          insertPayload.shipping_fee = Math.round(Number(insertPayload.shipping_fee) || 0);
+          insertPayload.total = Math.round(Number(insertPayload.total) || 0);
+          continue;
+        }
+
+        if (code === '42P01' || code === 'PGRST205' || msg.includes('does not exist')) {
+          console.error('Supabase orders table missing:', rawMsg);
+          throw new OrderDatabaseError(
+            'Orders table is not initialized in Supabase. Please run supabase/schema.sql in your Supabase SQL Editor.',
+            503,
+          );
+        }
+
+        if (code === '42501' || msg.includes('row-level security') || msg.includes('permission denied')) {
+          console.error('Supabase orders RLS/permission error:', rawMsg);
+          throw new OrderDatabaseError(
+            'Order creation was blocked by database permissions. Verify SUPABASE_SERVICE_ROLE_KEY in your environment settings.',
+            503,
+          );
+        }
+
+        console.error('Supabase createOrder failed:', { code, message: rawMsg });
+        throw new OrderDatabaseError(
+          `Unable to place order (${code || 'DB_ERROR'}: ${rawMsg || 'Database write failed'}).`,
+          500,
+        );
       }
 
-      throw new Error('Unable to place order.');
+      throw new OrderDatabaseError('Unable to place order after retries.', 500);
     }
 
     const store = readLocalStore();
@@ -1158,15 +1296,16 @@ export class StoreDatabase {
 
   async deleteSubscriber(id: string): Promise<boolean> {
     if ((await this.ensureSupabaseReady()) && this.supabase) {
-      const { error } = await this.supabase
+      const { data, error } = await this.supabase
         .from('newsletter_subscribers')
         .delete()
-        .eq('id', id);
+        .eq('id', id)
+        .select('id');
       if (error) {
         console.error('Supabase deleteSubscriber failed:', error.message);
         throw new Error('Unable to remove subscriber.');
       }
-      return true;
+      return Boolean(data && data.length > 0);
     }
     const store = readLocalStore();
     const before = store.subscribers.length;

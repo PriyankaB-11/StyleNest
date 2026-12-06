@@ -53,9 +53,12 @@ export function SearchResultsPage({
       {/* Search Input Header */}
       <section className="border-b border-outline-variant bg-surface-container-low py-10 md:py-14">
         <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
-          <p className="font-label text-label-sm uppercase tracking-widest text-secondary mb-3 text-center">
+          <p className="font-label text-label-sm uppercase tracking-widest text-secondary mb-2 text-center">
             Archive &amp; Collection Search
           </p>
+          <h1 className="font-display text-display-md-mobile md:text-display-md text-on-surface text-center mb-6">
+            Search the Archive
+          </h1>
 
           <form
             onSubmit={handleSubmit}

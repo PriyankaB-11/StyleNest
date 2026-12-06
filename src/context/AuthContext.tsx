@@ -14,6 +14,7 @@ interface AuthContextValue {
   token: string | null;
   orders: OrderRecord[];
   hydratedWishlistIds: string[] | null;
+  logoutVersion: number;
   authReady: boolean;
   isAuthenticated: boolean;
   isAdmin: boolean;
@@ -32,14 +33,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [token, setToken] = useState<string | null>(null);
   const [orders, setOrders] = useState<OrderRecord[]>([]);
   const [hydratedWishlistIds, setHydratedWishlistIds] = useState<string[] | null>(null);
+  const [logoutVersion, setLogoutVersion] = useState(0);
   const [authReady, setAuthReady] = useState(false);
 
   const applySession = useCallback(
-    (nextToken: string, nextUser: UserProfile, nextOrders: OrderRecord[] = []) => {
+    (
+      nextToken: string,
+      nextUser: UserProfile,
+      nextOrders: OrderRecord[] = [],
+      nextWishlistIds: string[] | null = null,
+    ) => {
       setApiAuthToken(nextToken);
       setToken(nextToken);
       setUser(nextUser);
       setOrders(nextOrders);
+      if (nextWishlistIds !== null) {
+        setHydratedWishlistIds(nextWishlistIds);
+      }
     },
     [],
   );
@@ -47,12 +57,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     let active = true;
     api
-      .fetchMe()
+      .fetchSession()
       .then((res) => {
         if (!active) return;
-        setUser(res.user);
-        setOrders(res.orders || []);
-        setHydratedWishlistIds(res.wishlistIds || []);
+        if (res.authenticated && res.user) {
+          setUser(res.user);
+          setOrders(res.orders || []);
+          setHydratedWishlistIds(res.wishlistIds || []);
+        } else {
+          setApiAuthToken(null);
+          setToken(null);
+          setUser(null);
+          setOrders([]);
+        }
       })
       .catch(() => {
         if (!active) return;
@@ -72,8 +89,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const login = useCallback(
     async (email: string, password: string) => {
       const res = await api.login({ email, password });
-      applySession(res.token, res.user, res.orders || []);
-      return { wishlistIds: res.wishlistIds || [] };
+      const ids = res.wishlistIds || [];
+      applySession(res.token, res.user, res.orders || [], ids);
+      return { wishlistIds: ids };
     },
     [applySession],
   );
@@ -81,7 +99,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const register = useCallback(
     async (name: string, email: string, password: string) => {
       const res = await api.register({ name, email, password });
-      applySession(res.token, res.user, []);
+      applySession(res.token, res.user, [], []);
     },
     [applySession],
   );
@@ -89,7 +107,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const adminLogin = useCallback(
     async (email: string, password: string) => {
       const res = await api.adminLogin({ email, password });
-      applySession(res.token, res.user, []);
+      applySession(res.token, res.user, [], null);
     },
     [applySession],
   );
@@ -97,7 +115,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const claimAdmin = useCallback(
     async (name: string, email: string, password: string) => {
       const res = await api.claimAdmin({ name, email, password });
-      applySession(res.token, res.user, []);
+      applySession(res.token, res.user, [], null);
     },
     [applySession],
   );
@@ -106,6 +124,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const res = await api.fetchMe();
     setUser(res.user);
     setOrders(res.orders || []);
+    setHydratedWishlistIds(res.wishlistIds || []);
   }, []);
 
   const logout = useCallback(() => {
@@ -114,6 +133,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(null);
     setOrders([]);
     setHydratedWishlistIds(null);
+    setLogoutVersion((v) => v + 1);
     void api.logout().catch(() => {});
   }, []);
 
@@ -124,6 +144,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         token,
         orders,
         hydratedWishlistIds,
+        logoutVersion,
         authReady,
         isAuthenticated: Boolean(user),
         isAdmin: user?.role === 'admin',
