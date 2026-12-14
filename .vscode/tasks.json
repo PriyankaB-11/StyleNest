@@ -10,6 +10,14 @@
 			"problemMatcher": []
 		},
 		{
+			"label": "Build StyleNest",
+			"type": "shell",
+			"command": "npm run build",
+			"args": [],
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
 			"label": "Run StyleNest",
 			"type": "shell",
 			"command": "npm run dev",
@@ -20,7 +28,7 @@
 		{
 			"label": "Run StyleNest (Node 22)",
 			"type": "shell",
-			"command": "npx -y node@22 node_modules/tsx/dist/cli.mjs server.ts",
+			"command": "npx -y node@22 server.js",
 			"args": [],
 			"isBackground": true,
 			"problemMatcher": []
@@ -53,6 +61,70 @@
 				"http://localhost:3000",
 				"-UseBasicParsing"
 			],
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "Final audit npm install",
+			"type": "shell",
+			"command": "npm install",
+			"args": [],
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "Final lint audit",
+			"type": "shell",
+			"command": "npm run lint",
+			"args": [],
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "Final production build audit",
+			"type": "shell",
+			"command": "npm run build",
+			"args": [],
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "Run final Node 22 server audit",
+			"type": "shell",
+			"command": "npx -y node@22 server.js",
+			"args": [],
+			"isBackground": true,
+			"problemMatcher": []
+		},
+		{
+			"label": "Probe final backend routes",
+			"type": "shell",
+			"command": "Invoke-WebRequest -Uri http://localhost:3000/api/health -UseBasicParsing | Select-Object -ExpandProperty Content; Invoke-WebRequest -Uri http://localhost:3000/api/products -UseBasicParsing | Select-Object StatusCode,ContentLength; Invoke-WebRequest -Uri http://localhost:3000/api/auth/session -UseBasicParsing | Select-Object -ExpandProperty Content; Invoke-WebRequest -Uri http://localhost:3000/ -UseBasicParsing | Select-Object StatusCode",
+			"args": [],
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "Prune lockfile TypeScript metadata",
+			"type": "shell",
+			"command": "npm prune --package-lock-only",
+			"args": [],
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "Regenerate clean npm lockfile",
+			"type": "shell",
+			"command": "npm install --package-lock-only",
+			"args": [],
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "Final API behavior probes",
+			"type": "shell",
+			"command": "Invoke-WebRequest -Uri http://localhost:3000/api/admin/status -UseBasicParsing | Select-Object -ExpandProperty Content; try { Invoke-WebRequest -Uri http://localhost:3000/api/orders/lookup -UseBasicParsing -ErrorAction Stop } catch { $_.Exception.Response.StatusCode.value__; $reader = New-Object IO.StreamReader($_.Exception.Response.GetResponseStream()); $reader.ReadToEnd() }; Invoke-WebRequest -Uri http://localhost:3000/products/not-a-route -UseBasicParsing | Select-Object StatusCode",
+			"args": [],
 			"isBackground": false,
 			"problemMatcher": []
 		}

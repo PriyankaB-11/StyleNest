@@ -1,7 +1,7 @@
 # StyleNest — Contemporary Luxury Fashion E-Commerce Platform
 
 > **Discover Your Style. Define Your Story.**  
-> Full-stack luxury apparel storefront, customer portal, order management backend, and administrator dashboard built with React, TypeScript, Tailwind CSS, Express, Supabase (PostgreSQL + Auth), and Vercel Serverless Functions.
+> Full-stack luxury apparel storefront, customer portal, order management backend, and administrator dashboard built with React, JavaScript, Tailwind CSS, Express, Supabase (PostgreSQL + Auth), and Vercel Serverless Functions.
 
 ---
 
@@ -44,7 +44,7 @@
 | Technology | Version / Details | Purpose |
 | :--- | :--- | :--- |
 | **React** | `^19.0.1` | Component-based UI architecture with Context API & hooks |
-| **TypeScript** | `^7.0.2` | Strict static typing across client, shared models, and server |
+| **JavaScript** | ES modules + JSX | Application code across the client, API handlers, and server |
 | **Vite** | `^8.3.0` (`@vitejs/plugin-react ^6.1.1`) | Fast dev middleware, production bundling, and static asset copying |
 | **Tailwind CSS** | `^4.3.3` (`@tailwindcss/vite`) | Utility-first styling, responsive grid layouts, and design tokens |
 | **Lucide React** | `^0.546.0` | Crisp UI iconography alongside Material Symbols Outlined |
@@ -56,7 +56,6 @@
 | :--- | :--- | :--- |
 | **Node.js** | ESM (`"type": "module"`) | Server runtime using native `node:crypto`, `node:fs`, `node:path` |
 | **Express** | `^4.21.2` | REST API server, Vite dev middleware host, and Vercel serverless handler |
-| **tsx** | `^4.21.0` | TypeScript execution for local development (`npm run dev`) |
 | **dotenv** | `^17.2.3` | Environment configuration loading |
 | **ImageMagick** | Build-time CLI optimization | Progressive JPEG optimization & multi-resolution favicon generation |
 
@@ -70,7 +69,7 @@
 ### Deployment & Infrastructure
 | Technology | Details | Purpose |
 | :--- | :--- | :--- |
-| **Vercel** | `@vercel/node` + Static Dist | Serves Vite production build (`dist/`) and Express API routes via `api/[...path].ts`, `api/auth/[...path].ts`, `api/orders/[...path].ts`, `api/admin/[...path].ts` |
+| **Vercel** | `@vercel/node` + Static Dist | Serves Vite production build (`dist/`) and Express API routes via `api/[...path].js`, `api/auth/[...path].js`, `api/orders/[...path].js`, `api/admin/[...path].js` |
 | **vercel.json** | Rewrites & Headers | SPA fallback routing for direct URLs, immutable asset caching, and HTTP security headers |
 
 ---
@@ -80,60 +79,55 @@
 ```text
 StyleNest/
 ├── api/                          # Vercel Serverless Function entrypoints wrapping Express app
-│   ├── [...path].ts              # General /api/* handler
-│   ├── admin/[...path].ts        # /api/admin/* handler
-│   ├── auth/[...path].ts         # /api/auth/* handler
-│   └── orders/[...path].ts       # /api/orders/* handler
+│   ├── [...path].js              # General /api/* handler
+│   ├── admin/[...path].js        # /api/admin/* handler
+│   ├── auth/[...path].js         # /api/auth/* handler
+│   └── orders/[...path].js       # /api/orders/* handler
 ├── public/
 │   ├── favicon.ico               # Multi-size desktop browser icon
 │   └── favicon.svg               # Vector StyleNest monogram icon
 ├── src/
 │   ├── assets/images/            # 21 optimized local JPEG editorial product & banner photos
 │   ├── components/
-│   │   ├── AuthModal.tsx         # Sign-in / Sign-up modal with visibility toggle & autoComplete
-│   │   ├── EditorialImage.tsx    # Lazy-loaded editorial image frame with fallback styling
-│   │   ├── Footer.tsx            # Semantic navigation footer, legal links & concierge info
-│   │   ├── Navbar.tsx            # Responsive header (drawer below 1024px), search & bag counter
-│   │   ├── ProductCard.tsx       # Semantic product card with wishlist toggle & quick-add
-│   │   ├── SizeGuideModal.tsx    # Garment sizing reference modal
-│   │   └── WishlistDrawer.tsx    # Slide-out curated wishlist drawer
+│   │   ├── AuthModal.jsx         # Sign-in / Sign-up modal with visibility toggle & autoComplete
+│   │   ├── EditorialImage.jsx    # Lazy-loaded editorial image frame with fallback styling
+│   │   ├── Footer.jsx            # Semantic navigation footer, legal links & concierge info
+│   │   ├── Navbar.jsx            # Responsive header (drawer below 1024px), search & bag counter
+│   │   ├── ProductCard.jsx       # Semantic product card with wishlist toggle & quick-add
+│   │   ├── SizeGuideModal.jsx    # Garment sizing reference modal
+│   │   └── WishlistDrawer.jsx    # Slide-out curated wishlist drawer
 │   ├── context/
-│   │   └── AuthContext.tsx       # Cookie-backed session hydration, auth actions & profile sync
+│   │   └── AuthContext.jsx       # Cookie-backed session hydration, auth actions & profile sync
 │   ├── data/
-│   │   └── catalog.ts            # Initial client catalog data & currency formatting
+│   │   └── catalog.js            # Initial client catalog data & currency formatting
 │   ├── lib/
-│   │   └── api.ts                # Fetch client (cookie credentials + X-Requested-With CSRF header)
+│   │   └── api.js                # Fetch client (cookie credentials + X-Requested-With CSRF header)
 │   ├── pages/
-│   │   ├── AccountPage.tsx       # Client account history & order lookup
-│   │   ├── AdminDashboardPage.tsx# Owner console (KPIs, Catalog, Orders, Customers, Subscribers)
-│   │   ├── AtelierInfoPage.tsx   # Brand story (#about), concierge form (#contact) & custom 404
-│   │   ├── CheckoutPage.tsx      # 2-step account-gated shipping & payment checkout
-│   │   ├── CollectionPage.tsx    # Women's & Men's collection browser with category/sort/price filters
-│   │   ├── HomePage.tsx          # Editorial homepage, New Arrivals grid & newsletter signup
-│   │   ├── LegalPage.tsx         # Privacy Policy (#privacy) & Terms of Service (#terms)
-│   │   ├── OrderConfirmationPage.tsx # Itemized order confirmation receipt
-│   │   ├── ProductDetailsPage.tsx# Product gallery, color/size selection & mobile sticky add bar
-│   │   ├── SearchResultsPage.tsx # Catalog archive search with department & price filters
-│   │   └── ShoppingCartPage.tsx  # Bag item management & order summary
+│   │   ├── AccountPage.jsx       # Client account history & order lookup
+│   │   ├── AdminDashboardPage.jsx# Owner console (KPIs, Catalog, Orders, Customers, Subscribers)
+│   │   ├── AtelierInfoPage.jsx   # Brand story (#about), concierge form (#contact) & custom 404
+│   │   ├── CheckoutPage.jsx      # 2-step account-gated shipping & payment checkout
+│   │   ├── CollectionPage.jsx    # Women's & Men's collection browser with category/sort/price filters
+│   │   ├── HomePage.jsx          # Editorial homepage, New Arrivals grid & newsletter signup
+│   │   ├── LegalPage.jsx         # Privacy Policy (#privacy) & Terms of Service (#terms)
+│   │   ├── OrderConfirmationPage.jsx # Itemized order confirmation receipt
+│   │   ├── ProductDetailsPage.jsx# Product gallery, color/size selection & mobile sticky add bar
+│   │   ├── SearchResultsPage.jsx # Catalog archive search with department & price filters
+│   │   └── ShoppingCartPage.jsx  # Bag item management & order summary
 │   ├── server/
-│   │   ├── auth.ts               # HMAC-SHA256 tokens, scrypt hashing, HttpOnly cookies & CSRF check
-│   │   ├── db.ts                 # Dual-mode data layer (Supabase PostgreSQL + local JSON fallback)
-│   │   ├── seed.ts               # 20 seeded garments, sample orders & subscribers
-│   │   └── types.ts              # Backend data models
-│   ├── types/
-│   │   └── store.ts              # Frontend & API TypeScript interfaces
-│   ├── App.tsx                   # Path/hash SPA router, cart/wishlist state & layout shell
+│   │   ├── auth.js               # HMAC-SHA256 tokens, scrypt hashing, HttpOnly cookies & CSRF check
+│   │   ├── db.js                 # Dual-mode data layer (Supabase PostgreSQL + local JSON fallback)
+│   │   └── seed.js               # 20 seeded garments, sample orders & subscribers
+│   ├── App.jsx                   # Path/hash SPA router, cart/wishlist state & layout shell
 │   ├── index.css                 # Tailwind CSS import & custom theme tokens
-│   ├── main.tsx                  # React root mount
-│   └── vite-env.d.ts             # Client CSS & asset module declarations
+│   ├── main.jsx                  # React root mount
 ├── supabase/
 │   └── schema.sql                # Complete PostgreSQL schema, indexes & RLS policies
-├── server.ts                     # Express API server, security headers & Vite/static serving
+├── server.js                     # Express API server, security headers & Vite/static serving
 ├── index.html                    # Entry HTML with fonts, favicons & SEO/OpenGraph metadata
 ├── package.json                  # Dependencies & npm scripts
-├── tsconfig.json                 # TypeScript configuration (shared cleanly with Vercel Node)
 ├── vercel.json                   # Vercel SPA rewrites, asset cache rules & security headers
-├── vite.config.ts                # Vite + Tailwind v4 plugin & dist asset copy hook
+├── vite.config.js                # Vite + Tailwind v4 plugin & dist asset copy hook
 └── .env.example                  # Required environment variable template
 ```
 
@@ -205,8 +199,8 @@ Defined in [`supabase/schema.sql`](supabase/schema.sql) with Row Level Security 
 ## Local Development Setup
 
 ### Prerequisites
-- **Node.js** `20+`
-- **npm** (or `bun`)
+- **Node.js** `22+`
+- **npm**
 - *(Optional)* A **Supabase** project for persistent PostgreSQL + Auth storage (runs cleanly out of the box using `.data/stylenest-store.json` if Supabase keys are omitted)
 
 ### 1. Install Dependencies
@@ -253,9 +247,9 @@ The full-stack app (Express API + Vite SPA middleware) runs at **`http://localho
 
 | Script | Command | Description |
 | :--- | :--- | :--- |
-| `npm run dev` | `tsx server.ts` | Runs the Express + Vite dev server on port `3000` |
+| `npm run dev` | `node server.js` | Runs the Express + Vite dev server on port `3000` |
 | `npm run build` | `vite build` | Builds production client bundle into `dist/` and copies `src/assets` |
-| `npm run start` | `node server.ts` | Runs the production Node server |
-| `npm run lint` | `tsc --noEmit` | Runs full TypeScript type verification |
+| `npm run start` | `node server.js` | Runs the production Node server |
+| `npm run lint` | `node --check server.js && node --check vite.config.js` | Checks server and Vite configuration syntax |
 | `npm run preview` | `vite preview` | Previews the built `dist/` bundle locally |
-| `npm run clean` | `rm -rf dist server.js` | Removes build output artifacts |
+| `npm run clean` | `node -e "require('node:fs').rmSync('dist', { recursive: true, force: true })"` | Removes build output artifacts |
