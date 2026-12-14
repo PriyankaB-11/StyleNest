@@ -1018,7 +1018,7 @@ async function startServer() {
     });
   }
   app.listen(PORT, "0.0.0.0", () => {
-    console.log(`StyleNest server running on http://0.0.0.0:${PORT}`);
+    console.log("StyleNest server running at http://localhost:3000");
   });
 }
 var server_default = app;
